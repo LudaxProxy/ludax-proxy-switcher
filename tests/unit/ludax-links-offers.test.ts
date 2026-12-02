@@ -55,12 +55,13 @@ describe('links', () => {
       expect(url.searchParams.get('utm_source')).toBe('chrome_extension');
       expect(url.searchParams.get('utm_medium')).toBe('extension');
       expect(url.searchParams.get('utm_campaign')).toBe('test');
-      expect(url.searchParams.has('ref')).toBe(false);
+      expect(url.searchParams.get('ref')).toBe('EXTENSION10');
     }
   });
   it('adds ref only with a valid code', () => {
     expect(new URL(siteUrl('pricing', 'x', 'OWNERCODE')).searchParams.get('ref')).toBe('OWNERCODE');
     expect(new URL(siteUrl('pricing', 'x', 'bad code')).searchParams.has('ref')).toBe(false);
+    expect(new URL(siteUrl('pricing', 'x', '')).searchParams.has('ref')).toBe(false);
   });
 });
 
@@ -69,8 +70,8 @@ describe('offers', () => {
     hideOffers: false, usingLudax: false, seen: {}, installedAt: 0, switches: 0, ratedOrDeclined: false, storeUrlKnown: false,
   };
   const now = 10 * 86_400_000;
-  it('discount code is off by default', () => {
-    expect(OFFER_CODE).toBe('');
+  it('discount code is the owner-confirmed EXTENSION10', () => {
+    expect(OFFER_CODE).toBe('EXTENSION10');
   });
   it('datacenter offer, capped weekly, hidden by setting or Ludax users', () => {
     const sig = { viaProxy: true, ipType: 'datacenter' as const, webrtcLeak: false, lastCheckOk: true };

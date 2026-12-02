@@ -260,7 +260,7 @@ export const en = {
   // Offers
   offerDatacenter: 'Many websites flag datacenter IPs. Ludax offers residential IPs from real home connections.',
   offerLeak: 'Learn more about WebRTC leaks',
-  offerCode: '$1% off your first order with code $2',
+  offerCode: '$1% off with code $2, applied automatically through these links',
   offerSee: 'See plans',
   offerDismiss: 'Dismiss',
   offerRate: 'Is Ludax Proxy Switcher useful? A rating helps others find it.',

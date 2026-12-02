@@ -30,7 +30,7 @@ The extension itself stores the result of each check only in Chrome's temporary 
 
 ## Links to Ludax Proxy
 
-Some messages in the extension link to pages on ludaxproxy.com. These links carry `utm_` parameters so Ludax Proxy can tell that a visit came from the extension. Nothing else is shared. You can hide these messages in Settings (“Hide Ludax offers”).
+Some messages in the extension link to pages on ludaxproxy.com. These links carry `utm_` parameters and the referral code `EXTENSION10`, so Ludax Proxy can tell that a visit came from the extension and apply the extension discount. The website handles these like any other visit (see its own privacy policy). The extension shares nothing else. You can hide these messages in Settings (“Hide Ludax offers”).
 
 ## Your choices
 

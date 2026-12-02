@@ -1,10 +1,11 @@
 /**
  * Which Ludax message (if any) to show. Pure: the caller passes state and stores the result.
  * Every offer is dismissible, frequency-capped, hidden with "Hide Ludax offers", and never
- * shown to someone already using a Ludax proxy. The discount code is shown only when the
- * owner has confirmed it at build time (VITE_OFFER_CODE, empty by default).
+ * shown to someone already using a Ludax proxy. The extension only shows the code; it never
+ * applies it. EXTENSION10 was confirmed by the owner on 2026-12-02; VITE_OFFER_CODE overrides
+ * it (empty hides the code).
  */
-export const OFFER_CODE = ((import.meta.env?.VITE_OFFER_CODE as string | undefined) ?? '').trim();
+export const OFFER_CODE = ((import.meta.env?.VITE_OFFER_CODE as string | undefined) ?? 'EXTENSION10').trim();
 
 export type OfferKind = 'datacenter' | 'leak' | 'unreliable' | 'rate';
 

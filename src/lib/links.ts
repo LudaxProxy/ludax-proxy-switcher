@@ -1,7 +1,9 @@
 /**
  * Every link to ludaxproxy.com goes through here. Only pages verified to exist (Phase 0,
- * 2026-12-02) are allowed, and every link carries UTM tags. A `ref` code is added only when
- * the owner supplies an existing one at build time (VITE_LUDAX_REF, empty by default).
+ * 2026-12-02) are allowed, and every link carries UTM tags for Google Analytics
+ * (utm_source=chrome_extension, utm_medium=extension, utm_campaign=<where in the extension>).
+ * The owner's referral code EXTENSION10 (confirmed 2026-12-02) is added as `ref`: the site
+ * stores it in a 30-day cookie and keeps our UTM tags (verified). VITE_LUDAX_REF overrides it.
  */
 export const SITE = 'https://ludaxproxy.com';
 
@@ -29,7 +31,8 @@ export const ISSUES_URL = `${REPO}/issues/new/choose`;
 /** Filled in once the store listing exists; until then the rating prompt stays hidden. */
 export const STORE_REVIEWS_URL: string = '';
 
-const REF = (import.meta.env?.VITE_LUDAX_REF as string | undefined) ?? '';
+export const DEFAULT_REF = 'EXTENSION10';
+const REF = (import.meta.env?.VITE_LUDAX_REF as string | undefined) ?? DEFAULT_REF;
 
 export function siteUrl(page: Page, campaign: string, ref: string = REF): string {
   const url = new URL(PAGES[page], SITE);
