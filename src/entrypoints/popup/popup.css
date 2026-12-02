@@ -1,0 +1,116 @@
+body {
+  width: 360px;
+  min-height: 200px;
+}
+.pop {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+.pop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pop-head img {
+  width: 22px;
+  height: 22px;
+}
+.pop-head .title {
+  font: 700 14px 'Space Grotesk', sans-serif;
+}
+.status {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  position: relative;
+  overflow: hidden;
+}
+.status.on::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--grad);
+}
+.status .mode {
+  font: 600 15px 'Space Grotesk', sans-serif;
+}
+.ipline {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ipline .ip {
+  font: 400 15px 'JetBrains Mono', monospace;
+}
+.cc {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font: 600 10.5px Inter, sans-serif;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.plist {
+  display: grid;
+  gap: 2px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0 -4px;
+  padding: 0 4px;
+}
+.pitem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: 500 13px Inter, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.pitem:hover {
+  background: var(--surface-2);
+}
+.pitem[aria-checked='true'] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.pitem .sub {
+  display: block;
+  color: var(--text-mute);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.pitem .tick {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 700;
+}
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+  padding: 0 2px;
+}
+.foot {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}

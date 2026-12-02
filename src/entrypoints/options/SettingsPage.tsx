@@ -1,0 +1,60 @@
+import { t } from '../../i18n/t';
+import { clearSync, type LocalState } from '../../lib/store';
+import type { Settings } from '../../lib/model';
+import { saveSettings } from '../../ui/hooks';
+
+export function SettingsPage({ local }: { local: LocalState }) {
+  const s = local.settings;
+  const set = (patch: Partial<Settings>) => void saveSettings(patch);
+  return (
+    <>
+      <header className="page-head">
+        <h1>{t('navSettings')}</h1>
+      </header>
+      <div className="card form" style={{ maxWidth: 640 }}>
+        <label className="field">
+          {t('setTheme')}
+          <select value={s.theme} onChange={(e) => set({ theme: e.target.value as Settings['theme'] })}>
+            <option value="system">{t('setThemeSystem')}</option>
+            <option value="dark">{t('setThemeDark')}</option>
+            <option value="light">{t('setThemeLight')}</option>
+          </select>
+        </label>
+        <label className="field">
+          {t('setIncognito')}
+          <select value={s.incognito} onChange={(e) => set({ incognito: e.target.value as Settings['incognito'] })}>
+            <option value="same">{t('setIncognitoSame')}</option>
+            <option value="direct">{t('setIncognitoDirect')}</option>
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={s.notifications} onChange={(e) => set({ notifications: e.target.checked })} />
+          <span>{t('setNotifications')}</span>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={s.syncProfiles}
+            onChange={(e) => {
+              set({ syncProfiles: e.target.checked });
+              if (!e.target.checked) void clearSync();
+            }}
+          />
+          <span>{t('setSync')}</span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={s.hideOffers} onChange={(e) => set({ hideOffers: e.target.checked })} />
+          <span>{t('setHideOffers')}</span>
+        </label>
+        <div className="field">
+          <span>{t('setShortcuts')}</span>
+          <span className="hint">Alt+Shift+P · Alt+Shift+N — {t('setShortcutsHint')}</span>
+        </div>
+        <div className="field">
+          <span>{t('setLanguage')}</span>
+          <span className="hint">{t('setLanguageHint')}</span>
+        </div>
+      </div>
+    </>
+  );
+}
