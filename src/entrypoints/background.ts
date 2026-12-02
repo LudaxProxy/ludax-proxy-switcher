@@ -1,0 +1,114 @@
+import {
+  forgetRequest,
+  loadCache,
+  nextProfile,
+  onAuth,
+  onMainFrameOk,
+  onRequestError,
+  reconcile,
+  refreshIdentity,
+  restoreFromSync,
+  RESTORE_ALARM,
+  runTest,
+  setHealth,
+  setMode,
+  syncProfiles,
+  toggle,
+  type TestInput,
+} from '../lib/engine';
+import { readCounters, writeLocal } from '../lib/store';
+import { UNINSTALL_URL } from '../lib/links';
+
+export type Message =
+  | { type: 'setMode'; mode: string }
+  | { type: 'toggle' }
+  | { type: 'check' }
+  | { type: 'test'; input: TestInput }
+  | { type: 'retry' };
+
+export default defineBackground(() => {
+  // Every listener is registered synchronously at the top level so Chrome can wake the worker for it.
+
+  chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+    if (reason === 'install') {
+      const restored = await restoreFromSync();
+      await writeLocal({ counters: await readCounters() });
+      chrome.runtime.setUninstallURL(UNINSTALL_URL).catch(() => undefined);
+      await chrome.tabs.create({ url: chrome.runtime.getURL(`/welcome.html${restored ? '?restored=' + restored : ''}`) });
+    }
+    await reconcile();
+  });
+
+  chrome.runtime.onStartup.addListener(() => void reconcile());
+
+  chrome.storage.onChanged.addListener(async (changes, area) => {
+    if (area === 'local' && ('profiles' in changes || 'mode' in changes || 'settings' in changes || 'secrets' in changes)) {
+      await reconcile();
+      if ('profiles' in changes || 'settings' in changes) void loadCache().then((c) => syncProfiles(c.local));
+      if ('profiles' in changes || 'secrets' in changes) void refreshIdentity();
+    }
+    if (area === 'session' && 'testSecrets' in changes) await loadCache();
+  });
+
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === RESTORE_ALARM) void writeLocal({ test: null }).then(reconcile);
+  });
+
+  chrome.webRequest.onAuthRequired.addListener(
+    (details, callback) => {
+      onAuth(details).then(callback!, () => callback!({}));
+      return undefined;
+    },
+    { urls: ['<all_urls>'] },
+    ['asyncBlocking'],
+  );
+
+  chrome.webRequest.onErrorOccurred.addListener((d) => void onRequestError(d), { urls: ['<all_urls>'] });
+
+  chrome.webRequest.onCompleted.addListener((d) => {
+    forgetRequest(d.requestId);
+    if (d.type === 'main_frame' && d.statusCode < 500) void onMainFrameOk();
+  }, { urls: ['<all_urls>'] });
+
+  chrome.proxy.onProxyError.addListener((d) => {
+    if (d.fatal) void setHealth({ status: 'down', error: d.error.replace(/^net::/, ''), at: Date.now() });
+  });
+
+  chrome.commands.onCommand.addListener((command) => {
+    if (command === 'toggle-proxy') void toggle();
+    if (command === 'next-profile') void nextProfile();
+  });
+
+  chrome.notifications.onButtonClicked.addListener((id, button) => {
+    if (id !== 'health') return;
+    chrome.notifications.clear(id);
+    if (button === 0) void setMode('direct');
+    else void setHealth({ status: 'ok' }).then(refreshIdentity);
+  });
+
+  chrome.runtime.onMessage.addListener((message: Message, sender, reply) => {
+    // Extension pages only (popup, options, welcome). There are no content scripts and no
+    // externally_connectable, so web pages cannot reach this listener anyway.
+    if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL('/'))) return false;
+    const run = async () => {
+      switch (message.type) {
+        case 'setMode':
+          return setMode(message.mode);
+        case 'toggle':
+          return toggle();
+        case 'check':
+          return refreshIdentity();
+        case 'test':
+          return runTest(message.input);
+        case 'retry':
+          await setHealth({ status: 'ok' });
+          return refreshIdentity();
+      }
+    };
+    run().then(reply, (e) => reply({ error: String(e?.message ?? e) }));
+    return true;
+  });
+
+  // Every wake: make sure Chrome matches the intended state (also restores after a crash mid-test).
+  void reconcile();
+});

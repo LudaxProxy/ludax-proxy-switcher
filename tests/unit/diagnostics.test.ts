@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { checkIdentity, isError, parseTrace, parseWhoami } from '../../src/lib/whoami';
+import { checkTz, countryZones, zoneCountries } from '../../src/lib/tz-check';
+import { classify, verdict } from '../../src/lib/webrtc';
+import { parsePublicIp } from '../../src/lib/ip';
+
+// The live response shape recorded in Phase 0 (2026-12-02), with documentation values.
+const WHOAMI = {
+  ip: '203.0.113.7',
+  country: 'Germany',
+  type: 'datacenter',
+  tls_profile: null,
+  latency_ms: 10,
+  debug: {
+    profile_id: null,
+    same_fingerprint: [],
+    ja4: 't13d2013h1_2b729b4bf6f3_e24568c0d440',
+    h2: null,
+    tls_version: 'TLSv1_3',
+    alpn: 'http/1.1',
+    http_version: 'HTTP/1.1',
+    country_code: 'DE',
+    asn: 24940,
+    as_org: 'Hetzner Online GmbH',
+    user_agent: 'curl/8.23.0',
+  },
+};
+
+describe('whoami', () => {
+  it('rejects a non-public ip (documentation range)', () => {
+    expect(parseWhoami(WHOAMI, 50)).toBeNull();
+  });
+  it('parses the live shape', () => {
+    const id = parseWhoami({ ...WHOAMI, ip: '88.99.12.34' }, 42, 1);
+    expect(id).toMatchObject({
+      source: 'whoami', ip: '88.99.12.34', family: 4, countryCode: 'DE', type: 'datacenter', asn: 24940,
+      ja4: 't13d2013h1_2b729b4bf6f3_e24568c0d440', rttMs: 42, serverLatencyMs: 10,
+    });
+  });
+  it('works without the debug block', () => {
+    const id = parseWhoami({ ip: '8.8.8.8', country: 'United States', type: 'residential', latency_ms: 5 }, 1);
+    expect(id?.ja4).toBeNull();
+    expect(id?.countryCode).toBeNull();
+    expect(id?.type).toBe('residential');
+  });
+  it('trace fallback', () => {
+    const id = parseTrace('fl=1\nip=1.1.1.2\nloc=AU\ncolo=SYD\n', 7);
+    expect(id).toMatchObject({ source: 'trace', ip: '1.1.1.2', countryCode: 'AU', type: null });
+  });
+  it('checkIdentity falls back to trace, and sends no credentials', async () => {
+    const calls: [string, RequestInit | undefined][] = [];
+    const send = (async (url: string, init?: RequestInit) => {
+      calls.push([url, init]);
+      if (url.includes('whoami')) return new Response('oops', { status: 500 });
+      return new Response('ip=9.9.9.9\nloc=CH\n');
+    }) as typeof fetch;
+    const id = await checkIdentity({ send });
+    expect(isError(id)).toBe(false);
+    expect(calls).toHaveLength(2);
+    for (const [, init] of calls) expect(init?.credentials).toBe('omit');
+  });
+  it('rate limit is reported', async () => {
+    const send = (async () => new Response('', { status: 429 })) as unknown as typeof fetch;
+    const r = await checkIdentity({ send, fallback: false });
+    expect(r).toEqual({ error: 'rate_limited' });
+  });
+});
+
+describe('tz-check', () => {
+  it('maps zones and links', () => {
+    expect(zoneCountries('Europe/Berlin')).toContain('DE');
+    expect(zoneCountries('Asia/Calcutta')).toContain('IN');
+    expect(countryZones('jp')).toEqual(['Asia/Tokyo']);
+  });
+  it('matches and mismatches', () => {
+    expect(checkTz('DE', 'Europe/Berlin', ['de-DE', 'en'])).toMatchObject({ timezone: 'ok', language: 'ok' });
+    expect(checkTz('US', 'Europe/Berlin', ['de-DE'])).toMatchObject({ timezone: 'mismatch', language: 'mismatch' });
+    expect(checkTz('US', 'America/New_York', ['en-GB'])).toMatchObject({ timezone: 'ok', language: 'ok' });
+    expect(checkTz('US', 'Etc/UTC', ['en-US'])).toMatchObject({ timezone: 'mismatch', language: 'ok' });
+    expect(checkTz(null, 'Europe/Berlin', ['de'])).toMatchObject({ timezone: 'unknown', language: 'unknown' });
+    expect(checkTz('ZZ', 'Europe/Berlin', ['de'])).toMatchObject({ language: 'unknown' });
+  });
+});
+
+describe('webrtc verdict', () => {
+  const site = { ip: '8.8.8.8', family: 4 as const };
+  it('classifies', () => {
+    expect(classify('abc.local')?.kind).toBe('hidden');
+    expect(classify('192.168.1.2')?.kind).toBe('local');
+    expect(classify('8.8.4.4')?.kind).toBe('public');
+  });
+  it('verdicts', () => {
+    expect(verdict({ supported: false, addresses: [] }, site)).toBe('off');
+    expect(verdict({ supported: true, addresses: [] }, site)).toBe('safe');
+    expect(verdict({ supported: true, addresses: [{ address: '8.8.8.8', kind: 'public', family: 4 }] }, site)).toBe('safe');
+    expect(verdict({ supported: true, addresses: [{ address: '1.1.1.1', kind: 'public', family: 4 }] }, site)).toBe('leak');
+    expect(verdict({ supported: true, addresses: [{ address: '2606:4700::1', kind: 'public', family: 6 }] }, site)).toBe('notice');
+    expect(verdict({ supported: true, addresses: [{ address: '1.1.1.1', kind: 'public', family: 4 }] }, null)).toBe('unknown');
+  });
+  it('ip parsing', () => {
+    expect(parsePublicIp('10.0.0.1')).toBeNull();
+    expect(parsePublicIp('2001:4860:4860:0:0:0:0:8888')?.text).toBe('2001:4860:4860::8888');
+  });
+});

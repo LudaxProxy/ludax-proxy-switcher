@@ -1,0 +1,223 @@
+/**
+ * End-to-end tests in real Chromium with the built extension, against local test doubles only
+ * (tests/fixtures/servers.ts). api.ludaxproxy.com and stun.cloudflare.com resolve to localhost,
+ * so nothing here reaches production.
+ */
+import { test, expect, chromium, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { startBasicAuthSite, startProxy, startWhoami } from '../fixtures/servers';
+
+const EXT = path.resolve('.output/chrome-mv3');
+
+let context: BrowserContext;
+let worker: Worker;
+let page: Page;
+let extId: string;
+let whoami: Awaited<ReturnType<typeof startWhoami>>;
+let proxyA: Awaited<ReturnType<typeof startProxy>>;
+let proxyB: Awaited<ReturnType<typeof startProxy>>;
+let proxyC: Awaited<ReturnType<typeof startProxy>>;
+let proxyGeo: Awaited<ReturnType<typeof startProxy>>;
+let site: Awaited<ReturnType<typeof startBasicAuthSite>>;
+let blackhole: net.Server;
+let blackholePort: number;
+
+const server = (id: string, port: number, extra: Record<string, unknown> = {}) => ({
+  id, kind: 'server', name: id, color: '#8b5cf6', scheme: 'http', host: '127.0.0.1', port,
+  bypass: ['127.0.0.1', '::1', 'localhost', '<local>'], ...extra,
+});
+
+async function msg<T = any>(m: unknown): Promise<T> {
+  return page.evaluate((x) => chrome.runtime.sendMessage(x), m) as Promise<T>;
+}
+async function setLocal(v: Record<string, unknown>) {
+  await page.evaluate((x) => chrome.storage.local.set(x), v);
+}
+async function getLocal(keys: string[]) {
+  return page.evaluate((k) => chrome.storage.local.get(k), keys) as Promise<Record<string, any>>;
+}
+async function proxySetting() {
+  return page.evaluate(() => chrome.proxy.settings.get({})) as Promise<{ value: any; levelOfControl: string }>;
+}
+async function session() {
+  return page.evaluate(() => chrome.storage.session.get(null)) as Promise<Record<string, any>>;
+}
+
+test.beforeAll(async () => {
+  whoami = await startWhoami({
+    A: { ip: '8.8.4.4', country: 'United States', cc: 'US', type: 'datacenter' },
+    B: { ip: '1.0.0.1', country: 'Australia', cc: 'AU', type: 'residential' },
+    C: { ip: '4.4.4.4', country: 'United States', cc: 'US', type: 'residential' },
+    G: { ip: '4.2.2.2', country: 'Somewhere', cc: 'US', type: 'residential' },
+  });
+  proxyA = await startProxy('A', whoami.port, { user: 'alice', pass: 'wonder' });
+  proxyB = await startProxy('B', whoami.port, null);
+  proxyC = await startProxy('C', whoami.port, { user: 'carol', pass: 'right' });
+  proxyGeo = await startProxy('G', whoami.port, null, (u, p) => u === 'resi-lx_test' && p.startsWith('basepass'));
+  site = await startBasicAuthSite();
+  blackhole = net.createServer(() => undefined); // accepts, never answers
+  await new Promise<void>((r) => blackhole.listen(0, '127.0.0.1', r));
+  blackholePort = (blackhole.address() as net.AddressInfo).port;
+
+  const userDataDir = mkdtempSync(path.join(tmpdir(), 'lps-e2e-'));
+  context = await chromium.launchPersistentContext(userDataDir, {
+    channel: 'chromium',
+    headless: true,
+    args: [
+      `--disable-extensions-except=${EXT}`,
+      `--load-extension=${EXT}`,
+      '--ignore-certificate-errors',
+      `--host-resolver-rules=MAP api.ludaxproxy.com:443 127.0.0.1:${whoami.port}, MAP stun.cloudflare.com 127.0.0.1, MAP 1.1.1.1:443 127.0.0.1:9`,
+    ],
+  });
+  worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  extId = new URL(worker.url()).host;
+  page = await context.newPage();
+  await page.goto(`chrome-extension://${extId}/options.html`);
+});
+
+test.afterAll(async () => {
+  await context?.close();
+  for (const s of [whoami?.server, proxyA?.server, proxyB?.server, proxyC?.server, proxyGeo?.server, site?.server, blackhole]) s?.close();
+});
+
+test('direct check goes to the (mocked) check service with no proxy', async () => {
+  const r = await msg({ type: 'check' });
+  expect(r.ip).toBe('9.9.9.9');
+  expect(r.countryCode).toBe('CH');
+  expect(whoami.hits.at(-1)?.proxy).toBe('direct');
+});
+
+test('switching to a proxy with a login: Chrome gets the right credentials and the IP changes', async () => {
+  await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port)], secrets: { A: { username: 'alice', password: 'wonder' } } });
+  await msg({ type: 'setMode', mode: 'A' });
+  const setting = await proxySetting();
+  expect(setting.levelOfControl).toBe('controlled_by_this_extension');
+  expect(setting.value.mode).toBe('pac_script');
+  expect(setting.value.pacScript.mandatory).toBe(true);
+  const r = await msg({ type: 'check' });
+  expect(r.ip).toBe('8.8.4.4');
+  expect(r.type).toBe('datacenter');
+  expect(proxyA.log.auths.at(-1)).toEqual({ user: 'alice', pass: 'wonder' });
+});
+
+test('a website’s own login prompt never gets proxy credentials', async () => {
+  const tab = await context.newPage();
+  try {
+    // Headless Chromium cancels the site's login prompt itself (ERR_INVALID_AUTH_CREDENTIALS
+    // or a 401): either way the extension must not have answered it.
+    await tab.goto(`http://localhost:${site.port}/`).catch(() => undefined);
+  } finally {
+    await tab.close();
+  }
+  expect(site.seen).toEqual([]);
+});
+
+test('tester: only the test request uses the tested proxy, then the user’s mode is restored', async () => {
+  const before = await proxySetting();
+  const r = await msg({ type: 'test', input: { profileId: 'B' } });
+  expect(r.ip).toBe('1.0.0.1');
+  const after = await proxySetting();
+  expect(after.value).toEqual(before.value);
+  expect((await getLocal(['test'])).test).toBeNull();
+});
+
+test('wrong password: no login loop, health shows the login problem', async () => {
+  // A server Chrome has never logged in to (a changed password on a known server would be
+  // hidden by Chrome's login cache; see the Phase 0 finding test).
+  await setLocal({
+    profiles: [server('A', proxyA.port), server('B', proxyB.port), server('C', proxyC.port)],
+    secrets: { A: { username: 'alice', password: 'wonder' }, C: { username: 'carol', password: 'WRONG' } },
+  });
+  await msg({ type: 'setMode', mode: 'C' });
+  const r = await msg({ type: 'check' });
+  expect(r.error).toBeTruthy();
+  expect(proxyC.log.auths.every((a) => a.pass === 'WRONG')).toBe(true);
+  expect(proxyC.log.challenges).toBeLessThanOrEqual(8); // bounded: a few connections, never a loop
+  await expect.poll(async () => (await session()).health?.status, { message: JSON.stringify((await session()).health) }).toBe('auth');
+  await msg({ type: 'setMode', mode: 'A' });
+});
+
+test('dead proxy: traffic is blocked, never sent direct', async () => {
+  await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port), server('dead', 1 /* nothing listens: connection refused */)] });
+  await msg({ type: 'setMode', mode: 'dead' });
+  const hitsBefore = whoami.hits.length;
+  const r = await msg({ type: 'check' });
+  expect(r.error).toBeTruthy();
+  // No request reached the check service directly while the proxy was dead.
+  expect(whoami.hits.slice(hitsBefore).filter((h) => h.proxy === 'direct')).toEqual([]);
+  await msg({ type: 'setMode', mode: 'A' });
+});
+
+test('worker stopped in the middle of a test: the user’s mode is restored on the next wake', async () => {
+  await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port), server('slow', blackholePort)] });
+  const expected = (await proxySetting()).value;
+  void msg({ type: 'test', input: { profileId: 'slow' } }).catch(() => undefined);
+  await expect.poll(async () => (await getLocal(['test'])).test?.server?.id).toBe('slow');
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.stopAllWorkers');
+  // Wake the worker with any message; its first reconcile clears the leftover record.
+  await page.reload();
+  await expect.poll(async () => (await msg({ type: 'check' }).catch(() => ({})), (await getLocal(['test'])).test ?? null), { timeout: 20_000 }).toBeNull();
+  expect((await proxySetting()).value).toEqual(expected);
+});
+
+test('Phase 0 finding: Chrome keeps an old login on the same server, and the extension notices', async () => {
+  const ludax = (country: string) => ({
+    ludax: { product: 'residential', country, state: '', city: '', sticky: false, minutes: 30, session: '' },
+  });
+  await setLocal({
+    profiles: [server('A', proxyA.port), server('B', proxyB.port), server('G', proxyGeo.port, ludax('us'))],
+    secrets: { G: { username: 'resi-lx_test', password: 'basepass-country-us' } },
+  });
+  await msg({ type: 'setMode', mode: 'G' });
+  const first = await msg({ type: 'check' });
+  await setLocal({
+    profiles: [server('A', proxyA.port), server('B', proxyB.port), server('G', proxyGeo.port, ludax('de'))],
+    secrets: { G: { username: 'resi-lx_test', password: 'basepass-country-de' } },
+  });
+  await page.waitForTimeout(500);
+  const second = await msg({ type: 'check' });
+  const identity = (await session()).identity;
+  // Whatever Chrome does, a mismatch between asked-for and actual country is surfaced.
+  if (second.countryCode !== 'DE') expect(identity.expectedCountry).toBe('DE');
+  const finding = {
+    firstCountry: first.countryCode,
+    secondCountry: second.countryCode,
+    chromeKeptOldLogin: second.countryCode === 'US',
+    authsSeenByProxy: proxyGeo.log.auths.map((a) => a.pass),
+  };
+  mkdirSync('test-results', { recursive: true });
+  writeFileSync('test-results/login-cache-finding.json', JSON.stringify(finding, null, 2));
+  console.log('LOGIN CACHE FINDING', finding);
+  expect(first.countryCode).toBe('US');
+});
+
+test('WebRTC Protect sets Chrome’s policy and Undo clears it', async () => {
+  const report = await context.newPage();
+  await report.goto(`chrome-extension://${extId}/options.html#report`);
+  const protect = report.getByRole('button', { name: 'Protect' });
+  await protect.waitFor({ timeout: 15_000 });
+  await protect.click();
+  await expect.poll(() => report.evaluate(() => chrome.privacy.network.webRTCIPHandlingPolicy.get({}).then((r) => r.value))).toBe(
+    'disable_non_proxied_udp',
+  );
+  await report.getByRole('button', { name: 'Undo' }).click();
+  await expect
+    .poll(() => report.evaluate(() => chrome.privacy.network.webRTCIPHandlingPolicy.get({}).then((r) => r.levelOfControl)))
+    .not.toBe('controlled_by_this_extension');
+  await report.close();
+});
+
+test('popup renders the active proxy and its checks', async () => {
+  await msg({ type: 'setMode', mode: 'B' });
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extId}/popup.html`);
+  await expect(popup.getByText('1.0.0.1')).toBeVisible({ timeout: 15_000 });
+  await expect(popup.getByRole('radio', { name: /B/ })).toHaveAttribute('aria-checked', 'true');
+  await popup.close();
+});

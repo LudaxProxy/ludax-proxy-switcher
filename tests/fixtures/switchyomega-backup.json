@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "-enableQuickSwitch": false,
+  "-startupProfileName": "",
+  "+direct": { "name": "direct", "profileType": "DirectProfile" },
+  "+Work HTTP": {
+    "name": "Work HTTP",
+    "profileType": "FixedProfile",
+    "color": "#99ccee",
+    "fallbackProxy": { "scheme": "http", "host": "proxy.work.test", "port": 3128 },
+    "auth": { "fallbackProxy": { "username": "alice", "password": "wonder" } },
+    "bypassList": [
+      { "conditionType": "BypassCondition", "pattern": "127.0.0.1" },
+      { "conditionType": "BypassCondition", "pattern": "<local>" }
+    ],
+    "revision": "18c1"
+  },
+  "+Home SOCKS": {
+    "name": "Home SOCKS",
+    "profileType": "FixedProfile",
+    "color": "#99dd99",
+    "fallbackProxy": { "scheme": "socks5", "host": "10.0.0.2", "port": 1080 },
+    "bypassList": []
+  },
+  "+Company PAC": { "name": "Company PAC", "profileType": "PacProfile", "pacUrl": "https://pac.work.test/proxy.pac", "color": "#ffaa00" },
+  "+Inline PAC": { "name": "Inline PAC", "profileType": "PacProfile", "pacScript": "function FindProxyForURL(){return 'DIRECT'}" },
+  "+Media list": { "name": "Media list", "profileType": "RuleListProfile", "sourceUrl": "https://lists.test/media.txt" },
+  "+auto switch": {
+    "name": "auto switch",
+    "profileType": "SwitchProfile",
+    "color": "#99dd99",
+    "defaultProfileName": "direct",
+    "rules": [
+      { "condition": { "conditionType": "HostWildcardCondition", "pattern": "*.work.test" }, "profileName": "Work HTTP" },
+      { "condition": { "conditionType": "HostRegexCondition", "pattern": "^intranet\\d+$" }, "profileName": "Home SOCKS" },
+      { "condition": { "conditionType": "UrlWildcardCondition", "pattern": "*://*.shop.test/*" }, "profileName": "Work HTTP" },
+      { "condition": { "conditionType": "HostWildcardCondition", "pattern": "*.media.test" }, "profileName": "Media list" }
+    ]
+  }
+}

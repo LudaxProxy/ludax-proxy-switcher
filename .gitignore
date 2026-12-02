@@ -1,0 +1,11 @@
+node_modules/
+.output/
+.wxt/
+dist/
+test-results/
+playwright-report/
+*.log
+.env
+.env.*
+*.pem
+public/_locales/

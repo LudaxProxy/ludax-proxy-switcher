@@ -1,0 +1,88 @@
+/**
+ * Renders the real extension UI against local mocks and saves screenshots to
+ * marketing/screenshots/ (store listing + README). Run: npx playwright test screenshots
+ */
+import { test, chromium, type BrowserContext, type Page } from '@playwright/test';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { startProxy, startWhoami } from '../fixtures/servers';
+
+const EXT = path.resolve('.output/chrome-mv3');
+const OUT = path.resolve('marketing/screenshots');
+
+test('screenshots', async () => {
+  test.setTimeout(120_000);
+  mkdirSync(OUT, { recursive: true });
+  const whoami = await startWhoami({
+    US: { ip: '172.58.21.140', country: 'United States', cc: 'US', type: 'residential' },
+    DE: { ip: '85.214.132.117', country: 'Germany', cc: 'DE', type: 'datacenter' },
+  });
+  const us = await startProxy('US', whoami.port, null);
+  const de = await startProxy('DE', whoami.port, null);
+  const context: BrowserContext = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'lps-shots-')), {
+    channel: 'chromium',
+    headless: true,
+    deviceScaleFactor: 2,
+    args: [
+      `--disable-extensions-except=${EXT}`,
+      `--load-extension=${EXT}`,
+      '--ignore-certificate-errors',
+      `--host-resolver-rules=MAP api.ludaxproxy.com:443 127.0.0.1:${whoami.port}, MAP stun.cloudflare.com 127.0.0.1`,
+    ],
+  });
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const id = new URL(worker.url()).host;
+  const page: Page = await context.newPage();
+  await page.goto(`chrome-extension://${id}/options.html`);
+  const p = (pid: string, name: string, port: number, color: string, extra = {}) => ({
+    id: pid, kind: 'server', name, color, scheme: 'http', host: '127.0.0.1', port, bypass: ['127.0.0.1', 'localhost', '<local>'], ...extra,
+  });
+  await page.evaluate(
+    (v) => chrome.storage.local.set(v),
+    {
+      profiles: [
+        p('us', 'Ludax residential · US', us.port, '#8b5cf6', {
+          ludax: { product: 'residential', country: 'us', state: 'newyork', city: '', sticky: true, minutes: 30, session: 'a1b2c3d4' },
+        }),
+        p('de', 'Office proxy · Frankfurt', de.port, '#22d3ee'),
+        {
+          id: 'auto', kind: 'switch', name: 'Auto switch', color: '#7ee89a', fallback: 'direct',
+          rules: [
+            { id: 'r1', type: 'wildcard', pattern: '*.shop.example', target: 'us', enabled: true },
+            { id: 'r2', type: 'wildcard', pattern: 'intranet.example', target: 'de', enabled: true },
+          ],
+        },
+      ],
+      secrets: { us: { username: 'resi-lx_demo', password: 'x', baseUser: 'lx_demo12345', basePassword: 'demopassword' } },
+    },
+  );
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: 'setMode', mode: 'us' }));
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: 'check' }));
+
+  for (const theme of ['dark', 'light'] as const) {
+    await page.evaluate((t) => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...(settings ?? {}), theme: t } })), theme);
+    const popup = await context.newPage();
+    await popup.setViewportSize({ width: 360, height: 600 });
+    await popup.goto(`chrome-extension://${id}/popup.html`);
+    await popup.getByText('172.58.21.140').waitFor();
+    await popup.waitForTimeout(5500); // WebRTC check
+    await popup.screenshot({ path: `${OUT}/popup-${theme}.png`, fullPage: true });
+    await popup.close();
+    const opt = await context.newPage();
+    await opt.setViewportSize({ width: 1280, height: 800 });
+    for (const hash of ['profiles/us', 'report', 'profiles/auto']) {
+      await opt.goto(`chrome-extension://${id}/options.html#${hash}`);
+      await opt.waitForTimeout(hash === 'report' ? 5500 : 600);
+      await opt.screenshot({ path: `${OUT}/options-${hash.replace('/', '-')}-${theme}.png` });
+    }
+    await opt.close();
+  }
+  const welcome = await context.newPage();
+  await welcome.setViewportSize({ width: 1280, height: 800 });
+  await welcome.goto(`chrome-extension://${id}/welcome.html`);
+  await welcome.waitForTimeout(500);
+  await welcome.screenshot({ path: `${OUT}/welcome-light.png` });
+  await context.close();
+  for (const s of [whoami.server, us.server, de.server]) s.close();
+});
