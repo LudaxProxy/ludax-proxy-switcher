@@ -6,11 +6,36 @@
  */
 import type { LudaxMeta } from './model';
 
-/** Documented gateway defaults (editable in the profile, in case they ever change). */
+/**
+ * Gateway defaults (editable in the profile, in case they ever change). HTTP is what Chrome
+ * uses; SOCKS5 needs a login, which Chrome cannot send, so it is offered for apps and code.
+ */
 export const LUDAX_GATEWAY = {
   host: 'gw.ludaxproxy.com',
-  ports: { residential: 7777, premium: 8080 },
+  ports: { residential: 8080, premium: 7777 },
+  socksPorts: { residential: 1080, premium: 7575 },
 } as const;
+
+export type LudaxProtocol = 'http' | 'socks5';
+
+/** Ports 0.1.x saved by default before the gateways swapped (residential 7777, premium 8080). */
+const OLD_PORTS = { residential: 7777, premium: 8080 } as const;
+
+/**
+ * Moves Ludax profiles still on the old default port to the current one. Ports the user typed
+ * themselves (anything else) are left alone. Returns null when nothing changed.
+ */
+export function fixLudaxPorts<P extends { kind: string }>(profiles: P[]): P[] | null {
+  let changed = false;
+  const next = profiles.map((p) => {
+    const s = p as unknown as { kind: string; host?: string; port?: number; ludax?: LudaxMeta };
+    if (s.kind !== 'server' || !s.ludax || s.host !== LUDAX_GATEWAY.host) return p;
+    if (s.port !== OLD_PORTS[s.ludax.product]) return p;
+    changed = true;
+    return { ...p, port: LUDAX_GATEWAY.ports[s.ludax.product] };
+  });
+  return changed ? next : null;
+}
 
 export type LudaxInput = LudaxMeta & { baseUser: string; basePassword: string };
 export type LudaxLogin = { username: string; password: string };
@@ -81,9 +106,17 @@ export function snippets(
   login: LudaxLogin,
   server: { host: string; port: number },
   reveal = false,
+  protocol: LudaxProtocol = 'http',
 ): { curl: string; python: string; node: string } {
   const pass = reveal ? login.password : '<PASSWORD>';
-  const url = `http://${encodeURIComponent(login.username)}:${encodeURIComponent(pass)}@${server.host}:${server.port}`;
+  const scheme = protocol === 'socks5' ? 'socks5h' : 'http';
+  const url = `${scheme}://${encodeURIComponent(login.username)}:${encodeURIComponent(pass)}@${server.host}:${server.port}`;
+  if (protocol === 'socks5')
+    return {
+      curl: `curl -x "${url}" https://api.ludaxproxy.com/whoami`,
+      python: `# pip install "requests[socks]"\nimport requests\nproxy = "${url}"\nprint(requests.get("https://api.ludaxproxy.com/whoami", proxies={"http": proxy, "https": proxy}).json())`,
+      node: `// npm i socks-proxy-agent\nimport { SocksProxyAgent } from "socks-proxy-agent";\nimport https from "node:https";\nconst agent = new SocksProxyAgent("${url}");\nhttps.get("https://api.ludaxproxy.com/whoami", { agent }, (res) => res.pipe(process.stdout));`,
+    };
   return {
     curl: `curl -x "${url}" https://api.ludaxproxy.com/whoami`,
     python: `import requests\nproxy = "${url}"\nprint(requests.get("https://api.ludaxproxy.com/whoami", proxies={"http": proxy, "https": proxy}).json())`,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { readLocal, readSession, writeLocal, type LocalState, type SessionState } from '../lib/store';
 import type { Message } from '../entrypoints/background';
 import type { Settings } from '../lib/model';
-import { gatherAddresses, verdict, type Verdict, type WebrtcReport, PROTECTED_POLICY, type WebrtcPolicy } from '../lib/webrtc';
+import { gatherAddresses, siteView, verdict, type Verdict, type WebrtcReport, PROTECTED_POLICY, type WebrtcPolicy } from '../lib/webrtc';
 import type { Identity } from '../lib/whoami';
 
 export function send<T = unknown>(message: Message): Promise<T> {
@@ -50,8 +50,11 @@ export async function saveSettings(patch: Partial<Settings>) {
 
 export type WebrtcState = { running: boolean; report: WebrtcReport | null; verdict: Verdict | null };
 
-/** Runs the WebRTC check in this page (the worker has no RTCPeerConnection). */
-export function useWebrtc(identity: Identity | null) {
+/**
+ * Runs the WebRTC check in this page (the worker has no RTCPeerConnection) and reports what
+ * websites see under Chrome's current WebRTC setting (`policy`).
+ */
+export function useWebrtc(identity: Identity | null, policy: WebrtcPolicy | null) {
   const [state, setState] = useState<WebrtcState>({ running: false, report: null, verdict: null });
   const run = useCallback(async () => {
     setState((s) => ({ ...s, running: true }));
@@ -61,8 +64,9 @@ export function useWebrtc(identity: Identity | null) {
   useEffect(() => {
     void run();
   }, [run]);
-  const v = state.report ? verdict(state.report, identity ? { ip: identity.ip, family: identity.family } : null) : null;
-  return { ...state, verdict: v, rerun: run };
+  const report = state.report ? siteView(state.report, policy) : null;
+  const v = report ? verdict(report, identity ? { ip: identity.ip, family: identity.family } : null) : null;
+  return { ...state, report, verdict: v, rerun: run };
 }
 
 export type PolicyState = { value: WebrtcPolicy | null; controllable: boolean; ours: boolean };

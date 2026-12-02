@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanBaseUser, ludaxLogin, ludaxProblem, normalizeCity, snippets } from '../../src/lib/ludax-format';
+import { cleanBaseUser, fixLudaxPorts, ludaxLogin, ludaxProblem, normalizeCity, snippets } from '../../src/lib/ludax-format';
 import { PAGES, SITE, siteUrl } from '../../src/lib/links';
 import { OFFER_CODE, pickOffer, type OfferState } from '../../src/lib/offers';
 
@@ -39,6 +39,19 @@ describe('ludax format (mirrors the dashboard Generate tool)', () => {
   it('clamps minutes and makes a session when missing', () => {
     const p = ludaxLogin({ ...base, sticky: true, minutes: 5000 }).password;
     expect(p).toMatch(/^0123456789abcdef-session-[0-9a-f]{8}-time-1000$/);
+  });
+  it('SOCKS5 snippets use socks5h', () => {
+    const s = snippets({ username: 'resi-x', password: 'secret' }, { host: 'gw.ludaxproxy.com', port: 1080 }, false, 'socks5');
+    expect(s.curl).toContain('socks5h://resi-x:%3CPASSWORD%3E@gw.ludaxproxy.com:1080');
+    expect(s.node).toContain('SocksProxyAgent');
+  });
+  it('moves profiles on the old default ports to the current gateways only', () => {
+    const meta = { country: '', state: '', city: '', sticky: false, minutes: 30, session: '' };
+    const p = (id: string, product: 'residential' | 'premium', port: number, host = 'gw.ludaxproxy.com') =>
+      ({ id, kind: 'server', host, port, ludax: { product, ...meta } });
+    const fixed = fixLudaxPorts([p('a', 'residential', 7777), p('b', 'premium', 8080), p('c', 'residential', 9000), p('d', 'residential', 7777, 'other.example')]);
+    expect(fixed?.map((x) => x.port)).toEqual([8080, 7777, 9000, 7777]);
+    expect(fixLudaxPorts([p('a', 'residential', 8080)])).toBeNull();
   });
   it('snippets hide the password unless revealed', () => {
     const s = snippets({ username: 'resi-x', password: 'secret' }, { host: 'gw.ludaxproxy.com', port: 7777 });

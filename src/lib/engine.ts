@@ -12,7 +12,8 @@
 import { AttemptTracker, decideAuth } from './auth';
 import { buildConfig, serversInUse, type ChromeProxyConfig } from './pac';
 import { newId, serverKey, type Credential, type Profile, type ServerProfile } from './model';
-import { checkIdentity, isError, WHOAMI_HOST, type CheckError, type Identity } from './whoami';
+import { isError, WHOAMI_HOST, type CheckError, type Identity } from './whoami';
+import { freshCheck } from './fresh-check';
 import {
   pullSync,
   pushSync,
@@ -175,7 +176,7 @@ export async function refreshIdentity(): Promise<Identity | CheckError> {
     if (local.test) return { error: 'rate_limited' } as CheckError;
     const mode = local.mode;
     ownCheck = { error: null, authRefused: null };
-    let result = await withCause(await checkIdentity());
+    let result = await withCause(await freshCheck());
     // A proxy that refuses the check services (ERR_TUNNEL_CONNECTION_FAILED: often its upstream
     // refusing these particular hosts) can still be working for websites. Unless pages are
     // failing through it too, say "the check could not run", never "the proxy is down".
@@ -231,7 +232,7 @@ export async function runTest(input: TestInput): Promise<Identity | CheckError> 
     await chrome.alarms.create(RESTORE_ALARM, { when: record.expiresAt + 1000 });
     await reconcile();
     ownCheck = { error: null, authRefused: null };
-    return await withCause(await checkIdentity({ timeoutMs: 12_000, fallback: false }));
+    return await withCause(await freshCheck({ timeoutMs: 12_000, fallback: false }));
   } finally {
     await writeLocal({ test: null });
     await writeSession({ testSecrets: {} });

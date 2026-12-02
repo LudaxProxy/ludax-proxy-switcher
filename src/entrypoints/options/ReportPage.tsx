@@ -20,8 +20,8 @@ import {
 export function ReportPage({ local, session }: { local: LocalState; session: SessionState }) {
   const idState = session.identity && session.identity.mode === local.mode ? session.identity : null;
   const identity: Identity | null = idState && !isError(idState.result) ? idState.result : null;
-  const webrtc = useWebrtc(identity);
   const { policy, protect, undo, protectedNow } = useWebrtcPolicy();
+  const webrtc = useWebrtc(identity, policy.value);
   const [busy, setBusy] = useState(false);
   const modeName =
     local.mode === 'direct' ? t('modeDirect') : local.mode === 'system' ? t('modeSystem') : local.profiles.find((p) => p.id === local.mode)?.name ?? '';

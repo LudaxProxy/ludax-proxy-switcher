@@ -111,3 +111,16 @@ export function verdict(report: WebrtcReport, site: SiteIp): Verdict {
 /** Chrome's own WebRTC routing switch (chrome.privacy). 'disable_non_proxied_udp' = protected. */
 export type WebrtcPolicy = 'default' | 'default_public_and_private_interfaces' | 'default_public_interface_only' | 'disable_non_proxied_udp';
 export const PROTECTED_POLICY: WebrtcPolicy = 'disable_non_proxied_udp';
+
+/**
+ * What websites can read. Chrome applies its WebRTC setting to web pages but not to extension
+ * pages, where this check runs (measured: with "disable non-proxied UDP" a website gets no
+ * address at all, while an extension page still sees the network card's address). So the raw
+ * result is filtered the way Chrome filters it for websites.
+ */
+export function siteView(report: WebrtcReport, policy: WebrtcPolicy | null): WebrtcReport {
+  if (!report.supported) return report;
+  if (policy === 'disable_non_proxied_udp') return { ...report, addresses: [] };
+  if (policy === 'default_public_interface_only') return { ...report, addresses: report.addresses.filter((a) => a.kind === 'public') };
+  return report;
+}

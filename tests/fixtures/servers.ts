@@ -12,7 +12,8 @@ import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import selfsigned from 'selfsigned';
 
-type Tunnel = { proxy: string; user: string; pass: string };
+/** seq: this proxy's tunnel number, so a rotating identity (ip with `*`) changes per connection. */
+type Tunnel = { proxy: string; user: string; pass: string; seq?: number };
 /** mock-side remote port -> who carried it */
 const tunnels = new Map<number, Tunnel>();
 
@@ -33,7 +34,7 @@ export async function startWhoami(proxies: Record<string, MockIdentity>) {
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
     res.end(
       JSON.stringify({
-        ip: base.ip,
+        ip: base.ip.replace('*', String(via?.seq ?? 0)),
         country: base.country,
         type: base.type,
         tls_profile: null,
@@ -62,6 +63,7 @@ export async function startProxy(
 ) {
   const CHECKS = new Set(['api.ludaxproxy.com', 'cloudflare.com', 'api.ipify.org']);
   const log: ProxyLog = { auths: [], challenges: 0, connects: 0 };
+  let tunnelSeq = 0;
   const check = (header: string | undefined): Tunnel | null => {
     if (!login && !accept) return { proxy: name, user: '', pass: '' };
     const m = header?.match(/^Basic\s+(.+)$/i);
@@ -93,8 +95,9 @@ export async function startProxy(
       socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
       return;
     }
+    const seq = ++tunnelSeq;
     const upstream = net.connect(whoamiPort, '127.0.0.1', () => {
-      tunnels.set(upstream.localPort!, who);
+      tunnels.set(upstream.localPort!, { ...who, seq });
       socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head.length) upstream.write(head);
       upstream.pipe(socket);

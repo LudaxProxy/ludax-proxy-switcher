@@ -23,6 +23,7 @@ let proxyC: Awaited<ReturnType<typeof startProxy>>;
 let proxyRefuse: Awaited<ReturnType<typeof startProxy>>;
 let proxyPicky: Awaited<ReturnType<typeof startProxy>>;
 let proxyGeo: Awaited<ReturnType<typeof startProxy>>;
+let proxyRot: Awaited<ReturnType<typeof startProxy>>;
 let site: Awaited<ReturnType<typeof startBasicAuthSite>>;
 let blackhole: net.Server;
 let blackholePort: number;
@@ -55,6 +56,7 @@ test.beforeAll(async () => {
     C: { ip: '4.4.4.4', country: 'United States', cc: 'US', type: 'residential' },
     P: { ip: '4.4.8.8', country: 'United States', cc: 'US', type: 'residential' },
     G: { ip: '4.2.2.2', country: 'Somewhere', cc: 'US', type: 'residential' },
+    Rot: { ip: '5.5.5.*', country: 'United States', cc: 'US', type: 'residential' },
   });
   proxyA = await startProxy('A', whoami.port, { user: 'alice', pass: 'wonder' });
   proxyB = await startProxy('B', whoami.port, null);
@@ -62,6 +64,7 @@ test.beforeAll(async () => {
   proxyRefuse = await startProxy('R', whoami.port, null, null, 'refuseAll');
   proxyPicky = await startProxy('P', whoami.port, null, null, 'refuseChecks');
   proxyGeo = await startProxy('G', whoami.port, null, (u, p) => u === 'resi-lx_test' && p.startsWith('basepass'));
+  proxyRot = await startProxy('Rot', whoami.port, null);
   site = await startBasicAuthSite();
   blackhole = net.createServer(() => undefined); // accepts, never answers
   await new Promise<void>((r) => blackhole.listen(0, '127.0.0.1', r));
@@ -141,8 +144,11 @@ test('wrong password: no login loop, health shows the login problem', async () =
   const r = await msg({ type: 'check' });
   expect(r.error).toBeTruthy();
   expect(proxyC.log.auths.every((a) => a.pass === 'WRONG')).toBe(true);
-  // Bounded: three check addresses, a few connections each, never a loop.
-  expect(proxyC.log.challenges).toBeLessThanOrEqual(14);
+  // Bounded, never a loop: each check opens fresh connections (three check addresses, at most
+  // one unanswered challenge plus two refused answers each), so one more check adds at most 9.
+  const before = proxyC.log.challenges;
+  await msg({ type: 'check' });
+  expect(proxyC.log.challenges - before).toBeLessThanOrEqual(9);
   await expect.poll(async () => (await session()).health?.status, { message: JSON.stringify((await session()).health) }).toBe('auth');
   await msg({ type: 'setMode', mode: 'A' });
 });
@@ -254,6 +260,15 @@ test('Phase 0 finding: Chrome keeps an old login on the same server, and the ext
   expect(first.countryCode).toBe('US');
 });
 
+test('rotating proxy: every check opens a new connection, so “Check again” shows the new IP', async () => {
+  await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port), server('Rot', proxyRot.port)], secrets: { A: { username: 'alice', password: 'wonder' } } });
+  await msg({ type: 'setMode', mode: 'Rot' });
+  const ips = [];
+  for (let i = 0; i < 3; i++) ips.push((await msg({ type: 'check' })).ip);
+  expect(new Set(ips).size).toBe(3);
+  expect(ips.every((ip: string) => /^5\.5\.5\.\d+$/.test(ip))).toBe(true);
+});
+
 test('WebRTC Protect sets Chrome’s policy and Undo clears it', async () => {
   const report = await context.newPage();
   await report.goto(`chrome-extension://${extId}/options.html#report`);
@@ -263,6 +278,8 @@ test('WebRTC Protect sets Chrome’s policy and Undo clears it', async () => {
   await expect.poll(() => report.evaluate(() => chrome.privacy.network.webRTCIPHandlingPolicy.get({}).then((r) => r.value))).toBe(
     'disable_non_proxied_udp',
   );
+  // Websites get no WebRTC address now, so the check says so (it used to keep showing a leak).
+  await expect(report.getByText(/No leak found/)).toBeVisible({ timeout: 15_000 });
   await report.getByRole('button', { name: 'Undo' }).click();
   await expect
     .poll(() => report.evaluate(() => chrome.privacy.network.webRTCIPHandlingPolicy.get({}).then((r) => r.levelOfControl)))

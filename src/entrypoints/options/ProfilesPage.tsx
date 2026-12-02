@@ -365,7 +365,9 @@ function LudaxFields({
     () => COUNTRIES.map((cc) => [cc, countryName(cc)] as const).sort((a, b) => a[1].localeCompare(b[1])),
     [],
   );
-  const code = snippets(login, draft, reveal);
+  const protocol = ludax.protocol ?? 'http';
+  const socksPort = LUDAX_GATEWAY.socksPorts[ludax.product];
+  const code = snippets(login, { host: draft.host, port: protocol === 'socks5' ? socksPort : draft.port }, reveal, protocol);
   return (
     <>
       <p className="soft">{t('ludaxIntro')}</p>
@@ -387,16 +389,24 @@ function LudaxFields({
             <option value="premium">{t('ludaxPremium')}</option>
           </select>
         </label>
-        <div className="grid2">
-          <label className="field">
-            {t('profHost')}
-            <input type="text" value={draft.host} onChange={(e) => patch({ host: e.target.value.trim() })} />
-          </label>
-          <label className="field">
-            {t('profPort')}
-            <input type="number" value={draft.port} onChange={(e) => patch({ port: Number(e.target.value) })} />
-          </label>
-        </div>
+        <label className="field">
+          {t('ludaxProtocol')}
+          <select value={protocol} onChange={(e) => setLudax({ protocol: e.target.value as 'http' | 'socks5' })}>
+            <option value="http">{t('ludaxProtoHttp')}</option>
+            <option value="socks5">{t('ludaxProtoSocks')}</option>
+          </select>
+        </label>
+      </div>
+      {protocol === 'socks5' ? <p className="hint">{t('ludaxSocksNote', String(socksPort), String(draft.port))}</p> : null}
+      <div className="grid2">
+        <label className="field">
+          {t('profHost')}
+          <input type="text" value={draft.host} onChange={(e) => patch({ host: e.target.value.trim() })} />
+        </label>
+        <label className="field">
+          {t('ludaxBrowserPort')}
+          <input type="number" value={draft.port} onChange={(e) => patch({ port: Number(e.target.value) })} />
+        </label>
       </div>
       <div className="grid2">
         <label className="field">

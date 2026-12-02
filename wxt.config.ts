@@ -13,6 +13,7 @@ export default defineConfig({
     minimum_chrome_version: '116',
     permissions: [
       'proxy',
+      'offscreen',
       'storage',
       'webRequest',
       'webRequestAuthProvider',

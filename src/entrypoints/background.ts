@@ -17,7 +17,10 @@ import {
   verifyProxy,
   type TestInput,
 } from '../lib/engine';
-import { readCounters, writeLocal } from '../lib/store';
+import { readCounters, readLocal, writeLocal } from '../lib/store';
+import { fixLudaxPorts } from '../lib/ludax-format';
+import { deliverCheckResult } from '../lib/fresh-check';
+import type { CheckError, Identity } from '../lib/whoami';
 import { UNINSTALL_URL } from '../lib/links';
 
 export type Message =
@@ -25,7 +28,8 @@ export type Message =
   | { type: 'toggle' }
   | { type: 'check' }
   | { type: 'test'; input: TestInput }
-  | { type: 'retry' };
+  | { type: 'retry' }
+  | { type: 'checkResult'; id: string; result: Identity | CheckError };
 
 export default defineBackground(() => {
   // Every listener is registered synchronously at the top level so Chrome can wake the worker for it.
@@ -36,6 +40,10 @@ export default defineBackground(() => {
       await writeLocal({ counters: await readCounters() });
       chrome.runtime.setUninstallURL(UNINSTALL_URL).catch(() => undefined);
       await chrome.tabs.create({ url: chrome.runtime.getURL(`/welcome.html${restored ? '?restored=' + restored : ''}`) });
+    }
+    if (reason === 'update') {
+      const fixed = fixLudaxPorts((await readLocal()).profiles);
+      if (fixed) await writeLocal({ profiles: fixed });
     }
     await reconcile();
   });
@@ -100,6 +108,8 @@ export default defineBackground(() => {
           return refreshIdentity();
         case 'test':
           return runTest(message.input);
+        case 'checkResult':
+          return deliverCheckResult(message.id, message.result);
         case 'retry':
           await setHealth({ status: 'ok' });
           return refreshIdentity();

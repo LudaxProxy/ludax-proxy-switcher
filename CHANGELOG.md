@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 (beta)
+
+- Rotating proxies: every check opens a new connection, so “Check again” shows the new IP and location. Chrome used to reuse the same tunnel, and a rotating proxy only changes the IP per connection.
+- WebRTC: the check now shows what websites can read. Chrome applies its WebRTC setting to websites but not to extension pages, so after “Protect” the check kept showing a leak that websites no longer see.
+- Ludax helper: Residential is on port 8080 and Premium on 7777. Profiles saved on the old default ports are moved automatically.
+- Ludax helper: a Protocol choice. HTTP is used in Chrome; SOCKS5 (Residential 1080, Premium 7575) is for apps and code, with ready snippets. Chrome cannot send a login to SOCKS5 proxies.
+- Screenshots use example addresses only.
+
 ## 0.1.2 (beta)
 
 - A proxy that refuses the connection check but works for websites is no longer reported as down (“Your traffic is blocked”): the popup says the check could not run. The proxy is only reported as down when pages fail through it too.

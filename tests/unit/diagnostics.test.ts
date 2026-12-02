@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkIdentity, isError, parseTrace, parseWhoami } from '../../src/lib/whoami';
 import { checkTz, countryZones, zoneCountries } from '../../src/lib/tz-check';
-import { classify, verdict } from '../../src/lib/webrtc';
+import { classify, siteView, verdict } from '../../src/lib/webrtc';
 import { parsePublicIp } from '../../src/lib/ip';
 
 // The live response shape recorded in Phase 0 (2026-12-02), with documentation values.
@@ -107,6 +107,16 @@ describe('webrtc verdict', () => {
     expect(verdict({ supported: true, addresses: [{ address: '1.1.1.1', kind: 'public', family: 4 }] }, site)).toBe('leak');
     expect(verdict({ supported: true, addresses: [{ address: '2606:4700::1', kind: 'public', family: 6 }] }, site)).toBe('notice');
     expect(verdict({ supported: true, addresses: [{ address: '1.1.1.1', kind: 'public', family: 4 }] }, null)).toBe('unknown');
+  });
+  it('reports what websites see under Chrome’s WebRTC setting', () => {
+    const raw = { supported: true, addresses: [
+      { address: '1.1.1.1', kind: 'public' as const, family: 4 as const },
+      { address: '192.168.1.2', kind: 'local' as const, family: 4 as const },
+    ] };
+    expect(verdict(siteView(raw, 'default'), site)).toBe('leak');
+    expect(siteView(raw, 'default_public_interface_only').addresses).toHaveLength(1);
+    expect(siteView(raw, 'disable_non_proxied_udp').addresses).toHaveLength(0);
+    expect(verdict(siteView(raw, 'disable_non_proxied_udp'), site)).toBe('safe');
   });
   it('ip parsing', () => {
     expect(parsePublicIp('10.0.0.1')).toBeNull();

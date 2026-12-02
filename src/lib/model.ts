@@ -26,6 +26,8 @@ export const LudaxMeta = z.object({
   sticky: z.boolean(),
   minutes: z.number().int().min(1).max(1000),
   session: z.string().regex(/^([a-z0-9]{3,24})?$/i),
+  /** HTTP for Chrome; SOCKS5 only for the "Use in code" snippets (Chrome cannot log in to SOCKS). */
+  protocol: z.enum(['http', 'socks5']).optional(),
 });
 export type LudaxMeta = z.infer<typeof LudaxMeta>;
 

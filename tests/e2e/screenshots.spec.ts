@@ -31,6 +31,31 @@ test('screenshots', async () => {
       `--host-resolver-rules=MAP api.ludaxproxy.com:443 127.0.0.1:${whoami.port}, MAP stun.cloudflare.com 127.0.0.1, MAP cloudflare.com 127.0.0.1:9, MAP api.ipify.org 127.0.0.1:9`,
     ],
   });
+  // WebRTC would show this machine's real address: every page gets a stand-in that offers one
+  // fixed example address instead, so screenshots never contain a real IP.
+  await context.addInitScript(() => {
+    class FakePeer {
+      onicecandidate: ((e: { candidate: { candidate: string } | null }) => void) | null = null;
+      onicegatheringstatechange: (() => void) | null = null;
+      iceGatheringState = 'new';
+      localDescription = { sdp: '' };
+      createDataChannel() {
+        return {};
+      }
+      async createOffer() {
+        return { type: 'offer', sdp: '' };
+      }
+      async setLocalDescription() {
+        setTimeout(() => {
+          this.onicecandidate?.({ candidate: { candidate: 'candidate:1 1 udp 1677729535 81.2.69.160 54321 typ srflx raddr 0.0.0.0 rport 0' } });
+          this.iceGatheringState = 'complete';
+          this.onicecandidate?.({ candidate: null });
+        }, 300);
+      }
+      close() {}
+    }
+    (globalThis as unknown as { RTCPeerConnection: unknown }).RTCPeerConnection = FakePeer;
+  });
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   const id = new URL(worker.url()).host;
   const page: Page = await context.newPage();

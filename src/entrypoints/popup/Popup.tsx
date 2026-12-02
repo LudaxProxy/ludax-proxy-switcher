@@ -44,8 +44,8 @@ export function Popup() {
   const idState = session?.identity && session.identity.mode === local?.mode ? session.identity : null;
   const identity: Identity | null = idState && !isError(idState.result) ? idState.result : null;
   const idError = idState && isError(idState.result) ? idState.result : null;
-  const webrtc = useWebrtc(identity);
   const { policy, protect, undo, protectedNow } = useWebrtcPolicy();
+  const webrtc = useWebrtc(identity, policy.value);
 
   // Ask the worker for a fresh check when the popup opens without one for this mode.
   useEffect(() => {

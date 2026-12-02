@@ -80,7 +80,7 @@ export const en = {
   webrtcProtected: 'Protection on',
   webrtcUndo: 'Undo',
   webrtcControlledElsewhere: 'Another extension controls this setting.',
-  webrtcAddresses: 'Addresses WebRTC offers',
+  webrtcAddresses: 'Addresses websites can read through WebRTC',
   webrtcRunning: 'Checking WebRTC…',
 
   // Time zone
@@ -198,6 +198,11 @@ export const en = {
   ludaxProduct: 'Product',
   ludaxResidential: 'Residential',
   ludaxPremium: 'Premium',
+  ludaxProtocol: 'Protocol',
+  ludaxProtoHttp: 'HTTP (browser and apps)',
+  ludaxProtoSocks: 'SOCKS5 (apps and code)',
+  ludaxBrowserPort: 'HTTP port (used by Chrome)',
+  ludaxSocksNote: 'SOCKS5 is on port $1 and works in apps and scripts (see “Use in code” below). Chrome cannot send a login to SOCKS5 proxies, so in Chrome this profile browses over HTTP on port $2. Same IPs, same targeting.',
   ludaxCountry: 'Country',
   ludaxAnyCountry: 'Any country',
   ludaxState: 'State / region',

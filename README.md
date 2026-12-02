@@ -49,6 +49,7 @@ Proxy passwords are stored only in Chrome's local extension storage on your comp
 | `privacy` | For the WebRTC Protect button |
 | `storage` | To keep your profiles and settings |
 | `alarms` | To restore your setting if a proxy test is interrupted |
+| `offscreen` | To run each connection check over a new connection, so rotating proxies show their new IP |
 | `notifications` | To tell you when the proxy stops working (can be turned off) |
 | `activeTab` | To read the current site's name when you click “Always / Never proxy this site” |
 
