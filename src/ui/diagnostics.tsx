@@ -31,6 +31,7 @@ export function typeLabel(type: Identity['type']): string {
 /** A failed check in words; with Chrome's error code (`detail`) it names the real cause. */
 export function errorText(e: CheckError['error'] | string, detail?: string): string {
   if (e === 'auth') return t('healthAuth', detail ?? '');
+  if (e === 'check_refused') return t('idCheckRefused', detail ?? '');
   if (detail) return explainNetError(detail);
   const map: Record<string, MessageKey> = {
     timeout: 'idErrorTimeout',
@@ -180,7 +181,7 @@ export function IdentityRows({ identity }: { identity: Identity }) {
       <Pair k={t('idType')} v={typeLabel(identity.type)} />
       <Pair k={t('idNetwork')} v={identity.asOrg ? `${identity.asOrg}${identity.asn ? ` · AS${identity.asn}` : ''}` : t('idUnavailable')} />
       <Pair k={t('idLatency')} v={`${identity.rttMs} ms`} />
-      <Pair k={t('idSource')} v={identity.source === 'whoami' ? 'api.ludaxproxy.com' : '1.1.1.1 (Cloudflare)'} />
+      <Pair k={t('idSource')} v={identity.source === 'whoami' ? 'api.ludaxproxy.com' : identity.source === 'ipify' ? 'api.ipify.org' : 'cloudflare.com'} />
     </dl>
   );
 }

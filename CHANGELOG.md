@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 (beta)
+
+- A proxy that refuses the connection check but works for websites is no longer reported as down (“Your traffic is blocked”): the popup says the check could not run. The proxy is only reported as down when pages fail through it too.
+- The check tries cloudflare.com, then api.ipify.org when the Ludax check service is refused (domains instead of the 1.1.1.1 address, which some providers refuse).
+- A check still running for the previous proxy is no longer reused after switching.
+- Ludax helper: the username stays as pasted (e.g. `resi-lx_…`), the product is taken from its prefix, and a preview shows the exact login sent to the proxy.
+
 ## 0.1.1 (beta)
 
 - Name: LudaxProxy Switcher.

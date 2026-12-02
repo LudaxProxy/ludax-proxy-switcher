@@ -53,9 +53,14 @@ export async function startProxy(
   whoamiPort: number,
   login: { user: string; pass: string } | null,
   accept?: ((u: string, p: string) => boolean) | null,
-  /** Answer every CONNECT with 403 (a proxy that refuses to open tunnels). */
-  refuseAll = false,
+  /**
+   * 'normal': tunnels only to the mock check service. 'refuseAll': answers every CONNECT with
+   * 502. 'refuseChecks': refuses the check services (like a provider refusing those hosts) but
+   * tunnels any other site to the mock, so pages load.
+   */
+  policy: 'normal' | 'refuseAll' | 'refuseChecks' = 'normal',
 ) {
+  const CHECKS = new Set(['api.ludaxproxy.com', 'cloudflare.com', 'api.ipify.org']);
   const log: ProxyLog = { auths: [], challenges: 0, connects: 0 };
   const check = (header: string | undefined): Tunnel | null => {
     if (!login && !accept) return { proxy: name, user: '', pass: '' };
@@ -80,8 +85,12 @@ export async function startProxy(
       return;
     }
     const [host, port] = (req.url ?? '').split(':');
-    if (refuseAll || host !== 'api.ludaxproxy.com' || port !== '443') {
-      socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n');
+    const refuse =
+      policy === 'refuseAll' ||
+      (policy === 'refuseChecks' ? CHECKS.has(host ?? '') : host !== 'api.ludaxproxy.com' || port !== '443');
+    if (refuse) {
+      // Like the Ludax gateway when its upstream refuses the target.
+      socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
       return;
     }
     const upstream = net.connect(whoamiPort, '127.0.0.1', () => {

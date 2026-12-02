@@ -21,6 +21,7 @@ let proxyA: Awaited<ReturnType<typeof startProxy>>;
 let proxyB: Awaited<ReturnType<typeof startProxy>>;
 let proxyC: Awaited<ReturnType<typeof startProxy>>;
 let proxyRefuse: Awaited<ReturnType<typeof startProxy>>;
+let proxyPicky: Awaited<ReturnType<typeof startProxy>>;
 let proxyGeo: Awaited<ReturnType<typeof startProxy>>;
 let site: Awaited<ReturnType<typeof startBasicAuthSite>>;
 let blackhole: net.Server;
@@ -52,12 +53,14 @@ test.beforeAll(async () => {
     A: { ip: '8.8.4.4', country: 'United States', cc: 'US', type: 'datacenter' },
     B: { ip: '1.0.0.1', country: 'Australia', cc: 'AU', type: 'residential' },
     C: { ip: '4.4.4.4', country: 'United States', cc: 'US', type: 'residential' },
+    P: { ip: '4.4.8.8', country: 'United States', cc: 'US', type: 'residential' },
     G: { ip: '4.2.2.2', country: 'Somewhere', cc: 'US', type: 'residential' },
   });
   proxyA = await startProxy('A', whoami.port, { user: 'alice', pass: 'wonder' });
   proxyB = await startProxy('B', whoami.port, null);
   proxyC = await startProxy('C', whoami.port, { user: 'carol', pass: 'right' });
-  proxyRefuse = await startProxy('R', whoami.port, null, null, true);
+  proxyRefuse = await startProxy('R', whoami.port, null, null, 'refuseAll');
+  proxyPicky = await startProxy('P', whoami.port, null, null, 'refuseChecks');
   proxyGeo = await startProxy('G', whoami.port, null, (u, p) => u === 'resi-lx_test' && p.startsWith('basepass'));
   site = await startBasicAuthSite();
   blackhole = net.createServer(() => undefined); // accepts, never answers
@@ -72,7 +75,7 @@ test.beforeAll(async () => {
       `--disable-extensions-except=${EXT}`,
       `--load-extension=${EXT}`,
       '--ignore-certificate-errors',
-      `--host-resolver-rules=MAP api.ludaxproxy.com:443 127.0.0.1:${whoami.port}, MAP stun.cloudflare.com 127.0.0.1, MAP 1.1.1.1:443 127.0.0.1:9`,
+      `--host-resolver-rules=MAP api.ludaxproxy.com:443 127.0.0.1:${whoami.port}, MAP stun.cloudflare.com 127.0.0.1, MAP cloudflare.com 127.0.0.1:9, MAP api.ipify.org 127.0.0.1:9`,
     ],
   });
   worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
@@ -83,7 +86,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await context?.close();
-  for (const s of [whoami?.server, proxyA?.server, proxyB?.server, proxyC?.server, proxyRefuse?.server, proxyGeo?.server, site?.server, blackhole]) s?.close();
+  for (const s of [whoami?.server, proxyA?.server, proxyB?.server, proxyC?.server, proxyRefuse?.server, proxyPicky?.server, proxyGeo?.server, site?.server, blackhole]) s?.close();
 });
 
 test('direct check goes to the (mocked) check service with no proxy', async () => {
@@ -138,7 +141,8 @@ test('wrong password: no login loop, health shows the login problem', async () =
   const r = await msg({ type: 'check' });
   expect(r.error).toBeTruthy();
   expect(proxyC.log.auths.every((a) => a.pass === 'WRONG')).toBe(true);
-  expect(proxyC.log.challenges).toBeLessThanOrEqual(8); // bounded: a few connections, never a loop
+  // Bounded: three check addresses, a few connections each, never a loop.
+  expect(proxyC.log.challenges).toBeLessThanOrEqual(14);
   await expect.poll(async () => (await session()).health?.status, { message: JSON.stringify((await session()).health) }).toBe('auth');
   await msg({ type: 'setMode', mode: 'A' });
 });
@@ -168,12 +172,35 @@ test('one site refused by the proxy does not mark a working proxy as down', asyn
   expect((await session()).health.status).toBe('ok');
 });
 
-test('a proxy that refuses every connection is reported as “refused”, not “not responding”', async () => {
+test('a proxy that refuses only the check services but serves websites is not reported as down', async () => {
+  await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port), server('P', proxyPicky.port)] });
+  await msg({ type: 'setMode', mode: 'P' });
+  const r = await msg({ type: 'check' });
+  expect(r).toMatchObject({ error: 'check_refused', detail: 'ERR_TUNNEL_CONNECTION_FAILED' });
+  const tab = await context.newPage();
+  const res = await tab.goto('https://some-website.example/');
+  expect(res?.ok()).toBe(true); // the page loads through the proxy
+  await tab.close();
+  await page.waitForTimeout(1000);
+  expect((await session()).health.status).toBe('ok');
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extId}/popup.html`);
+  await expect(popup.getByText(/refused the connection check/)).toBeVisible();
+  await expect(popup.getByText(/Your traffic is blocked/)).toHaveCount(0);
+  await popup.close();
+  await msg({ type: 'setMode', mode: 'A' });
+});
+
+test('a proxy that refuses every connection (pages too) is reported as “refused”, not “not responding”', async () => {
   await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port), server('R', proxyRefuse.port)] });
   await msg({ type: 'setMode', mode: 'R' });
-  const r = await msg({ type: 'check' });
-  expect(r).toMatchObject({ error: 'network', detail: 'ERR_TUNNEL_CONNECTION_FAILED' });
-  await expect.poll(async () => (await session()).health).toMatchObject({ status: 'down', error: 'ERR_TUNNEL_CONNECTION_FAILED' });
+  const tab = await context.newPage();
+  await tab.goto('https://some-website.example/').catch(() => undefined); // pages fail too
+  await tab.close();
+  await expect.poll(async () => (await session()).health, { timeout: 20_000 }).toMatchObject({
+    status: 'down',
+    error: 'ERR_TUNNEL_CONNECTION_FAILED',
+  });
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extId}/popup.html`);
   await expect(popup.getByText(/answered but refused to open the connection/)).toBeVisible();

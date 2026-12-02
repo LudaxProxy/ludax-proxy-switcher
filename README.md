@@ -34,7 +34,7 @@ The extension has **no analytics, no telemetry and no remote code**. It contacts
 | Destination | When | What it receives |
 |---|---|---|
 | `api.ludaxproxy.com/whoami` | Identity check, proxy tester | Your visible IP and your browser's TLS/HTTP details, through your current connection |
-| `1.1.1.1/cdn-cgi/trace` (Cloudflare) | Only if the check above fails | The same kind of data |
+| `cloudflare.com/cdn-cgi/trace`, then `api.ipify.org` | Only if the check above fails, in that order | The same kind of data |
 | `stun.cloudflare.com` | WebRTC check | A WebRTC (STUN) request |
 | Your proxy servers | Whenever you use them | Your traffic and your proxy login |
 

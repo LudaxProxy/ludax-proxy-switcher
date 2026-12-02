@@ -22,11 +22,11 @@ The extension does not collect personal data. It has no analytics, no telemetry,
 | Destination | When | What it receives |
 |---|---|---|
 | `api.ludaxproxy.com` (LudaxProxy) | When the extension checks your connection: after you switch profiles, when you open the popup or report, and in the proxy tester | A normal HTTPS request through your current connection. Like any website, it sees the IP address you connect from, your browser's user agent and TLS/HTTP connection details. The request carries no cookies, no account data and no proxy password. |
-| `1.1.1.1` (Cloudflare) | Only when the check above fails | The same kind of request. |
+| `cloudflare.com` (Cloudflare), then `api.ipify.org` (ipify) | Only when the check above fails, in that order | The same kind of request. |
 | `stun.cloudflare.com` (Cloudflare) | When the WebRTC check runs | A WebRTC (STUN) request, which shows the address your browser reaches the internet from over UDP. |
 | Your proxy servers | Whenever you use them | Your browsing traffic and the proxy login you entered for that server. |
 
-The extension itself stores the result of each check only in Chrome's temporary session storage (cleared when Chrome closes). How Cloudflare handles requests is described in Cloudflare's own privacy policy.
+The extension itself stores the result of each check only in Chrome's temporary session storage (cleared when Chrome closes). How Cloudflare and ipify handle requests is described in their own privacy policies.
 
 ## Links to LudaxProxy
 

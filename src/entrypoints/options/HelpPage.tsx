@@ -13,7 +13,7 @@ const FAQ: [string, string][] = [
   ],
   [
     'What does the extension send, and where?',
-    'Only the identity check: a request to api.ludaxproxy.com/whoami (and Cloudflare’s 1.1.1.1 trace if that fails) through your current connection, and a WebRTC request to Cloudflare’s STUN server. No analytics, no tracking. Your proxy logins are only given to the matching proxy server.',
+    'Only the identity check: a request to api.ludaxproxy.com/whoami (and Cloudflare, then ipify, if that fails) through your current connection, and a WebRTC request to Cloudflare’s STUN server. No analytics, no tracking. Your proxy logins are only given to the matching proxy server.',
   ],
   [
     'Why do I see “Time zone mismatch”?',

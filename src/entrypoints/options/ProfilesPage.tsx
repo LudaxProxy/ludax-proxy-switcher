@@ -166,10 +166,12 @@ function Editor({
     const profiles = isNew ? [...local.profiles, value] : local.profiles.map((p) => (p.id === value.id ? value : p));
     const secrets = { ...local.secrets };
     if (value.kind === 'server' && value.ludax && ludaxLoginNow) {
+      // Keep what the user pasted (e.g. "resi-lx_…") so the field shows it unchanged; the
+      // login is built from the cleaned value.
       secrets[value.id] = {
         ...ludaxLoginNow,
-        baseUser: cleanBaseUser(secret.baseUser ?? ''),
-        basePassword: cleanBasePassword(secret.basePassword ?? ''),
+        baseUser: (secret.baseUser ?? '').trim(),
+        basePassword: (secret.basePassword ?? '').trim(),
       };
     } else if (value.kind === 'server' && supportsAuth(value.scheme) && secret.username) {
       secrets[value.id] = { username: secret.username, password: secret.password };
@@ -399,7 +401,21 @@ function LudaxFields({
       <div className="grid2">
         <label className="field">
           {t('profUser')}
-          <input type="text" placeholder="lx_…" autoComplete="off" spellCheck={false} value={secret.baseUser ?? ''} onChange={(e) => setSecret({ ...secret, baseUser: e.target.value })} />
+          <input
+            type="text"
+            placeholder="resi-lx_… or lx_…"
+            autoComplete="off"
+            spellCheck={false}
+            value={secret.baseUser ?? ''}
+            onChange={(e) => {
+              const value = e.target.value;
+              setSecret({ ...secret, baseUser: value });
+              // A pasted prefix tells the product: premium-/premi- or resi-.
+              const product = /^\s*premi(um)?-/i.test(value) ? 'premium' : /^\s*resi-/i.test(value) ? 'residential' : null;
+              if (product && product !== ludax.product)
+                patch({ ludax: { ...ludax, product }, port: LUDAX_GATEWAY.ports[product] });
+            }}
+          />
         </label>
         <label className="field">
           {t('profPass')}
@@ -409,6 +425,14 @@ function LudaxFields({
           </div>
         </label>
       </div>
+      {!error && secret.baseUser && secret.basePassword ? (
+        <div className="field">
+          <span>{t('ludaxPreview')}</span>
+          <code className="hint" style={{ overflowWrap: 'anywhere' }}>
+            {login.username} : ••••{login.password.slice(cleanBasePassword(secret.basePassword).length)} @ {draft.host}:{draft.port}
+          </code>
+        </div>
+      ) : null}
       {error === 'user' ? <p className="err">{t('ludaxErrUser')}</p> : error === 'password' ? <p className="err">{t('ludaxErrPass')}</p> : error === 'city_needs_state' ? <p className="err">{t('ludaxErrCity')}</p> : null}
       <div className="grid3">
         <label className="field">

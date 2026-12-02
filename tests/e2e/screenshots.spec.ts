@@ -28,7 +28,7 @@ test('screenshots', async () => {
       `--disable-extensions-except=${EXT}`,
       `--load-extension=${EXT}`,
       '--ignore-certificate-errors',
-      `--host-resolver-rules=MAP api.ludaxproxy.com:443 127.0.0.1:${whoami.port}, MAP stun.cloudflare.com 127.0.0.1`,
+      `--host-resolver-rules=MAP api.ludaxproxy.com:443 127.0.0.1:${whoami.port}, MAP stun.cloudflare.com 127.0.0.1, MAP cloudflare.com 127.0.0.1:9, MAP api.ipify.org 127.0.0.1:9`,
     ],
   });
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));

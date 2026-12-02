@@ -127,7 +127,9 @@ export function Popup() {
           </div>
         ) : idError ? (
           // The red alert below already explains a proxy problem; don't say it twice.
-          problem ? null : <p className="err">{errorText(idError.error, idError.detail)}</p>
+          problem ? null : (
+            <p className={idError.error === 'check_refused' ? 'hint' : 'err'}>{errorText(idError.error, idError.detail)}</p>
+          )
         ) : (
           <div className="row muted">
             <span className="spinner" aria-hidden /> {t('popupChecking')}

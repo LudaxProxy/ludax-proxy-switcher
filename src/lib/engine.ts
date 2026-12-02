@@ -26,7 +26,7 @@ import {
   type TestRecord,
 } from './store';
 import { t } from '../i18n/t';
-import { explainNetError } from './net-errors';
+import { explainNetError, netCause } from './net-errors';
 
 export const RESTORE_ALARM = 'restore-after-test';
 const TEST_TTL_MS = 30_000;
@@ -116,6 +116,7 @@ export async function setMode(mode: string): Promise<void> {
     lastProxyMode: mode !== 'direct' && mode !== 'system' ? mode : c.lastProxyMode,
   }));
   await writeSession({ identity: null, health: { status: 'ok' } });
+  lastPageErrorAt = 0; // page errors of the previous proxy say nothing about this one
   await reconcile();
   void refreshIdentity();
 }
@@ -139,7 +140,9 @@ export async function nextProfile(): Promise<void> {
 
 /* ---------------------------------------------------------------- identity */
 
+/** The check in flight, and the mode it was started for (a check for another mode is never reused). */
 let checking: Promise<Identity | CheckError> | null = null;
+let checkingMode: string | null = null;
 
 /**
  * What happened to the extension's own check requests (whoami / trace) at the network level:
@@ -160,13 +163,26 @@ async function withCause(result: Identity | CheckError): Promise<Identity | Chec
 }
 
 /** Checks the current connection (one at a time) and stores the result for the popup. */
-export function refreshIdentity(): Promise<Identity | CheckError> {
-  checking ??= (async () => {
+export async function refreshIdentity(): Promise<Identity | CheckError> {
+  const { local: now } = await state();
+  if (checking && checkingMode === now.mode) return checking;
+  // A check for the previous mode is still running: let it finish, then check the new mode.
+  if (checking) await checking.catch(() => undefined);
+  if (checking && checkingMode === now.mode) return checking;
+  checkingMode = now.mode;
+  checking = (async () => {
     const { local } = await state();
     if (local.test) return { error: 'rate_limited' } as CheckError;
     const mode = local.mode;
     ownCheck = { error: null, authRefused: null };
-    const result = await withCause(await checkIdentity());
+    let result = await withCause(await checkIdentity());
+    // A proxy that refuses the check services (ERR_TUNNEL_CONNECTION_FAILED: often its upstream
+    // refusing these particular hosts) can still be working for websites. Unless pages are
+    // failing through it too, say "the check could not run", never "the proxy is down".
+    const refusedCheck =
+      isError(result) && result.error !== 'auth' && !!result.detail && netCause(result.detail) === 'refused';
+    const pagesFailing = Date.now() - lastPageErrorAt < 90_000;
+    if (refusedCheck && !pagesFailing) result = { error: 'check_refused', detail: (result as CheckError).detail };
     const profile = local.profiles.find((p) => p.id === mode);
     const expected = profile?.kind === 'server' && profile.ludax?.country ? profile.ludax.country.toUpperCase() : null;
     await writeSession({ identity: { mode, result, expectedCountry: expected } });
@@ -174,16 +190,18 @@ export function refreshIdentity(): Promise<Identity | CheckError> {
     if (!isError(result)) {
       if (session.health.status === 'down' || session.health.status === 'auth') await setHealth({ status: 'ok' });
     } else if (mode !== 'direct' && session.health.status !== 'conflict') {
-      // Both the check service and the fallback failed through this proxy: now it is a real
-      // proxy problem, reported with its cause.
+      // The check service and every fallback failed through this proxy for a proxy reason
+      // (unreachable, refused while pages fail too, refused login): a real proxy problem.
       if (result.error === 'auth') await setHealth({ status: 'auth', server: result.detail ?? '', at: Date.now() });
-      else if (result.detail && PROXY_ERROR.test(result.detail))
+      else if (result.error !== 'check_refused' && result.detail && PROXY_ERROR.test(result.detail))
         await setHealth({ status: 'down', error: result.detail, at: Date.now() });
+      else if (result.error === 'check_refused' && session.health.status === 'down') await setHealth({ status: 'ok' });
     }
     await updateBadge();
     return result;
   })().finally(() => {
     checking = null;
+    checkingMode = null;
   });
   return checking;
 }
@@ -297,6 +315,7 @@ export async function onRequestError(details: chrome.webRequest.OnErrorOccurredD
   if (testing || !PROXY_ERROR.test(error)) return;
   const { local } = await state();
   if (local.mode === 'direct') return;
+  lastPageErrorAt = Date.now();
   const session = await readSession();
   if (session.health.status === 'auth') return;
   if (answeredFor) {
@@ -309,6 +328,8 @@ export async function onRequestError(details: chrome.webRequest.OnErrorOccurredD
 }
 
 let lastVerify = 0;
+/** When a page (not the extension's own check) last failed at the proxy. */
+let lastPageErrorAt = 0;
 
 /** Runs a connection check (at most every 20 s); its result sets or clears the health. */
 export function verifyProxy() {

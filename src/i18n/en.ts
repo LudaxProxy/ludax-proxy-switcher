@@ -52,7 +52,7 @@ export const en = {
   idErrorProxy: 'The proxy refused the connection.',
   idErrorRate: 'Too many checks. Try again in a moment.',
   idErrorBad: 'The check service gave an unexpected answer.',
-  idFallbackNote: 'The main check service was unavailable, so this came from Cloudflare’s public trace. Type and network are not shown.',
+  idFallbackNote: 'The main check service was unavailable, so this came from a public fallback (Cloudflare or ipify). Type and network are not shown.',
 
   chipWebrtc: 'WebRTC',
   chipTimezone: 'Time zone',
@@ -112,7 +112,9 @@ export const en = {
   // Health
   healthDown: 'The proxy is not working ($1).',
   netUnreachable: 'Cannot reach the proxy server ($1). Check the server name and port, and that the proxy is online.',
-  netRefused: 'The proxy answered but refused to open the connection ($1). Usually the login is not valid for this server (for example a plan for another port), the plan has no traffic left, or the proxy does not allow your IP.',
+  netRefused: 'The proxy answered but refused to open the connection ($1). Usually the login is not valid for this server (for example a plan for another port), the plan has no traffic left, the proxy does not allow your IP, or the proxy’s provider refuses this address.',
+  idCheckRefused: 'This proxy refused the connection check ($1), so IP details are not available. Websites are not failing through it, so the proxy itself is probably working: open a website to confirm.',
+  ludaxPreview: 'Login sent to the proxy',
   netSocks: 'The SOCKS connection failed ($1). Check that the protocol (SOCKS5, SOCKS4 or HTTP) matches this port.',
   netCert: 'The HTTPS proxy’s certificate is not trusted ($1). If your provider has no HTTPS port, use HTTP.',
   netAuth: 'The proxy asked for a login Chrome could not give ($1). Check the username and password, and use an HTTP or HTTPS port.',
@@ -128,7 +130,7 @@ export const en = {
   reportTitle: 'Identity report',
   reportCopy: 'Copy report',
   reportCopied: 'Copied',
-  reportPrivacy: 'Runs on demand. The extension sends this check to api.ludaxproxy.com (and Cloudflare if that fails), through your current connection.',
+  reportPrivacy: 'Runs on demand. The extension sends this check to api.ludaxproxy.com (and Cloudflare, then ipify, if that fails), through your current connection.',
 
   // Options navigation
   navProfiles: 'Profiles',

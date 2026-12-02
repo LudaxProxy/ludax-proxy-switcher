@@ -59,6 +59,17 @@ describe('whoami', () => {
     expect(calls).toHaveLength(2);
     for (const [, init] of calls) expect(init?.credentials).toBe('omit');
   });
+  it('falls through to ipify when whoami and the trace both fail', async () => {
+    const urls: string[] = [];
+    const send = (async (url: string) => {
+      urls.push(url);
+      if (url.includes('ipify')) return new Response('{"ip":"8.8.8.8"}');
+      throw new TypeError('Failed to fetch');
+    }) as typeof fetch;
+    const id = await checkIdentity({ send });
+    expect(id).toMatchObject({ source: 'ipify', ip: '8.8.8.8' });
+    expect(urls.map((u) => new URL(u).host)).toEqual(['api.ludaxproxy.com', 'cloudflare.com', 'api.ipify.org']);
+  });
   it('rate limit is reported', async () => {
     const send = (async () => new Response('', { status: 429 })) as unknown as typeof fetch;
     const r = await checkIdentity({ send, fallback: false });

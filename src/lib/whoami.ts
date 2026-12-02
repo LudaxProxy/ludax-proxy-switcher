@@ -11,7 +11,12 @@ import { parsePublicIp } from './ip';
 
 export const WHOAMI_URL = 'https://api.ludaxproxy.com/whoami?full=1';
 export const WHOAMI_HOST = 'api.ludaxproxy.com';
-export const TRACE_URL = 'https://1.1.1.1/cdn-cgi/trace';
+/** Fallbacks, tried in order when whoami fails. Domains, not IP literals: some proxy
+ *  providers refuse tunnels to bare IP addresses. */
+export const TRACE_URL = 'https://cloudflare.com/cdn-cgi/trace';
+export const IPIFY_URL = 'https://api.ipify.org/?format=json';
+/** Hosts of the extension's own checks (never counted as the user's browsing). */
+export const CHECK_HOSTS = ['api.ludaxproxy.com', 'cloudflare.com', 'api.ipify.org'];
 
 const Whoami = z.object({
   ip: z.string().max(64),
@@ -39,7 +44,7 @@ const Whoami = z.object({
 export type IpType = 'residential' | 'datacenter' | 'mobile' | 'unknown';
 
 export type Identity = {
-  source: 'whoami' | 'trace';
+  source: 'whoami' | 'trace' | 'ipify';
   ip: string;
   family: 4 | 6;
   country: string | null;
@@ -61,7 +66,17 @@ export type Identity = {
 };
 
 export type CheckError = {
-  error: 'timeout' | 'network' | 'proxy' | 'bad_response' | 'rate_limited' | 'busy' | 'not_found' | 'auth';
+  error:
+    | 'timeout'
+    | 'network'
+    | 'proxy'
+    | 'bad_response'
+    | 'rate_limited'
+    | 'busy'
+    | 'not_found'
+    | 'auth'
+    /** The proxy refused the check services, but websites are not failing through it. */
+    | 'check_refused';
   /** Chrome's network error for the failed request (e.g. ERR_TUNNEL_CONNECTION_FAILED), or the
    *  proxy server whose login was refused (for 'auth'). */
   detail?: string;
@@ -97,6 +112,14 @@ export function parseWhoami(body: unknown, rttMs: number, now = Date.now()): Ide
     userAgent: d.user_agent ?? null,
     checkedAt: now,
   };
+}
+
+/** api.ipify.org: `{"ip":"…"}` only. */
+export function parseIpify(body: unknown, rttMs: number, now = Date.now()): Identity | null {
+  const ip = body && typeof body === 'object' && typeof (body as { ip?: unknown }).ip === 'string' ? parsePublicIp((body as { ip: string }).ip) : null;
+  if (!ip) return null;
+  const id = parseTrace(`ip=${ip.text}\n`, rttMs, now);
+  return id ? { ...id, source: 'ipify' } : null;
 }
 
 export function parseTrace(text: string, rttMs: number, now = Date.now()): Identity | null {
@@ -164,14 +187,20 @@ export async function checkIdentity(
     failure = { error: (e as Error)?.name === 'AbortError' ? 'timeout' : 'network' };
   }
   if (!fallback || failure.error === 'timeout') return failure;
-  try {
-    const { res, rtt } = await timed(TRACE_URL, timeoutMs, send);
-    if (res.ok) {
-      const id = parseTrace(await res.text(), rtt);
-      if (id) return id;
+  const fallbacks: [string, (res: Response, rtt: number) => Promise<Identity | null>][] = [
+    [TRACE_URL, async (res, rtt) => parseTrace(await res.text(), rtt)],
+    [IPIFY_URL, async (res, rtt) => parseIpify(await res.json(), rtt)],
+  ];
+  for (const [url, parse] of fallbacks) {
+    try {
+      const { res, rtt } = await timed(url, timeoutMs, send);
+      if (res.ok) {
+        const id = await parse(res, rtt);
+        if (id) return id;
+      }
+    } catch {
+      /* try the next one; keep the first failure */
     }
-  } catch {
-    /* keep the first failure */
   }
   return failure;
 }
