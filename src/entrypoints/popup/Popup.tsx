@@ -43,7 +43,7 @@ export function Popup() {
   const session = state?.session;
   const idState = session?.identity && session.identity.mode === local?.mode ? session.identity : null;
   const identity: Identity | null = idState && !isError(idState.result) ? idState.result : null;
-  const idError = idState && isError(idState.result) ? idState.result.error : null;
+  const idError = idState && isError(idState.result) ? idState.result : null;
   const webrtc = useWebrtc(identity);
   const { policy, protect, undo, protectedNow } = useWebrtcPolicy();
 
@@ -126,7 +126,8 @@ export function Popup() {
             </div>
           </div>
         ) : idError ? (
-          <p className="err">{errorText(idError)}</p>
+          // The red alert below already explains a proxy problem; don't say it twice.
+          problem ? null : <p className="err">{errorText(idError.error, idError.detail)}</p>
         ) : (
           <div className="row muted">
             <span className="spinner" aria-hidden /> {t('popupChecking')}

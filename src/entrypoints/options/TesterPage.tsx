@@ -86,7 +86,7 @@ export function TesterPage({ local }: { local: LocalState }) {
                       {r.result.asOrg ? <span className="muted"> · {r.result.asOrg}</span> : null}
                     </span>
                   ) : r.result && isError(r.result) ? (
-                    <span className="soft">{errorText(r.result.error)}</span>
+                    <span className="soft">{errorText(r.result.error, r.result.detail)}</span>
                   ) : null}
                 </td>
                 <td style={{ width: 70 }}>

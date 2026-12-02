@@ -20,6 +20,7 @@ let whoami: Awaited<ReturnType<typeof startWhoami>>;
 let proxyA: Awaited<ReturnType<typeof startProxy>>;
 let proxyB: Awaited<ReturnType<typeof startProxy>>;
 let proxyC: Awaited<ReturnType<typeof startProxy>>;
+let proxyRefuse: Awaited<ReturnType<typeof startProxy>>;
 let proxyGeo: Awaited<ReturnType<typeof startProxy>>;
 let site: Awaited<ReturnType<typeof startBasicAuthSite>>;
 let blackhole: net.Server;
@@ -56,6 +57,7 @@ test.beforeAll(async () => {
   proxyA = await startProxy('A', whoami.port, { user: 'alice', pass: 'wonder' });
   proxyB = await startProxy('B', whoami.port, null);
   proxyC = await startProxy('C', whoami.port, { user: 'carol', pass: 'right' });
+  proxyRefuse = await startProxy('R', whoami.port, null, null, true);
   proxyGeo = await startProxy('G', whoami.port, null, (u, p) => u === 'resi-lx_test' && p.startsWith('basepass'));
   site = await startBasicAuthSite();
   blackhole = net.createServer(() => undefined); // accepts, never answers
@@ -81,7 +83,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await context?.close();
-  for (const s of [whoami?.server, proxyA?.server, proxyB?.server, proxyC?.server, proxyGeo?.server, site?.server, blackhole]) s?.close();
+  for (const s of [whoami?.server, proxyA?.server, proxyB?.server, proxyC?.server, proxyRefuse?.server, proxyGeo?.server, site?.server, blackhole]) s?.close();
 });
 
 test('direct check goes to the (mocked) check service with no proxy', async () => {
@@ -141,14 +143,42 @@ test('wrong password: no login loop, health shows the login problem', async () =
   await msg({ type: 'setMode', mode: 'A' });
 });
 
-test('dead proxy: traffic is blocked, never sent direct', async () => {
+test('dead proxy: traffic is blocked, never sent direct, and the cause is “cannot reach”', async () => {
   await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port), server('dead', 1 /* nothing listens: connection refused */)] });
   await msg({ type: 'setMode', mode: 'dead' });
   const hitsBefore = whoami.hits.length;
   const r = await msg({ type: 'check' });
   expect(r.error).toBeTruthy();
+  expect(r.detail).toBe('ERR_PROXY_CONNECTION_FAILED');
   // No request reached the check service directly while the proxy was dead.
   expect(whoami.hits.slice(hitsBefore).filter((h) => h.proxy === 'direct')).toEqual([]);
+  await expect.poll(async () => (await session()).health).toMatchObject({ status: 'down', error: 'ERR_PROXY_CONNECTION_FAILED' });
+  await msg({ type: 'setMode', mode: 'A' });
+});
+
+test('one site refused by the proxy does not mark a working proxy as down', async () => {
+  await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port)], secrets: { A: { username: 'alice', password: 'wonder' } } });
+  await msg({ type: 'setMode', mode: 'B' });
+  await msg({ type: 'check' });
+  const tab = await context.newPage();
+  // Proxy B only opens tunnels to the check service: this site gets ERR_TUNNEL_CONNECTION_FAILED.
+  await tab.goto('https://blocked.example/').catch(() => undefined);
+  await tab.close();
+  await page.waitForTimeout(1500);
+  expect((await session()).health.status).toBe('ok');
+});
+
+test('a proxy that refuses every connection is reported as “refused”, not “not responding”', async () => {
+  await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port), server('R', proxyRefuse.port)] });
+  await msg({ type: 'setMode', mode: 'R' });
+  const r = await msg({ type: 'check' });
+  expect(r).toMatchObject({ error: 'network', detail: 'ERR_TUNNEL_CONNECTION_FAILED' });
+  await expect.poll(async () => (await session()).health).toMatchObject({ status: 'down', error: 'ERR_TUNNEL_CONNECTION_FAILED' });
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extId}/popup.html`);
+  await expect(popup.getByText(/answered but refused to open the connection/)).toBeVisible();
+  await expect(popup.getByText(/not responding/)).toHaveCount(0);
+  await popup.close();
   await msg({ type: 'setMode', mode: 'A' });
 });
 

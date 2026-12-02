@@ -61,7 +61,10 @@ export type Identity = {
 };
 
 export type CheckError = {
-  error: 'timeout' | 'network' | 'proxy' | 'bad_response' | 'rate_limited' | 'busy' | 'not_found';
+  error: 'timeout' | 'network' | 'proxy' | 'bad_response' | 'rate_limited' | 'busy' | 'not_found' | 'auth';
+  /** Chrome's network error for the failed request (e.g. ERR_TUNNEL_CONNECTION_FAILED), or the
+   *  proxy server whose login was refused (for 'auth'). */
+  detail?: string;
 };
 
 const TYPES: IpType[] = ['residential', 'datacenter', 'mobile', 'unknown'];

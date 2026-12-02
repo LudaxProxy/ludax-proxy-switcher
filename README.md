@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="src/assets/logo-256.png" width="96" alt="Ludax Proxy Switcher logo">
+  <img src="src/assets/logo-256.png" width="96" alt="LudaxProxy Switcher logo">
 </p>
 
-<h1 align="center">Ludax Proxy Switcher</h1>
+<h1 align="center">LudaxProxy Switcher</h1>
 
 <p align="center">
   A free, open-source proxy switcher for Chrome, with a built-in leak and identity check.<br>
@@ -78,6 +78,6 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Licence
 
-GPL-3.0. See [LICENSE](LICENSE). The Ludax name and logo are trademarks of Ludax Proxy and are not covered by the licence. See [TRADEMARK.md](TRADEMARK.md).
+GPL-3.0. See [LICENSE](LICENSE). The Ludax name and logo are trademarks of LudaxProxy and are not covered by the licence. See [TRADEMARK.md](TRADEMARK.md).
 
-Made by [Ludax Proxy](https://ludaxproxy.com/?utm_source=github&utm_medium=readme&utm_campaign=extension).
+Made by [LudaxProxy](https://ludaxproxy.com/?utm_source=github&utm_medium=readme&utm_campaign=extension).

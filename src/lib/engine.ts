@@ -26,6 +26,7 @@ import {
   type TestRecord,
 } from './store';
 import { t } from '../i18n/t';
+import { explainNetError } from './net-errors';
 
 export const RESTORE_ALARM = 'restore-after-test';
 const TEST_TTL_MS = 30_000;
@@ -140,19 +141,44 @@ export async function nextProfile(): Promise<void> {
 
 let checking: Promise<Identity | CheckError> | null = null;
 
+/**
+ * What happened to the extension's own check requests (whoami / trace) at the network level:
+ * Chrome's error code, and whether a login we gave was refused. fetch() only says "failed",
+ * so onErrorOccurred fills this in and the check result carries the real cause.
+ */
+let ownCheck: { error: string | null; authRefused: string | null } = { error: null, authRefused: null };
+
+function isOwnRequest(d: { initiator?: string; tabId: number }): boolean {
+  return d.tabId === -1 && d.initiator === `chrome-extension://${chrome.runtime.id}`;
+}
+
+async function withCause(result: Identity | CheckError): Promise<Identity | CheckError> {
+  if (!isError(result) || result.error === 'rate_limited') return result;
+  await new Promise((r) => setTimeout(r, 150)); // onErrorOccurred can arrive just after fetch rejects
+  if (ownCheck.authRefused) return { error: 'auth', detail: ownCheck.authRefused };
+  return ownCheck.error ? { ...result, detail: ownCheck.error } : result;
+}
+
 /** Checks the current connection (one at a time) and stores the result for the popup. */
 export function refreshIdentity(): Promise<Identity | CheckError> {
   checking ??= (async () => {
     const { local } = await state();
     if (local.test) return { error: 'rate_limited' } as CheckError;
     const mode = local.mode;
-    const result = await checkIdentity();
+    ownCheck = { error: null, authRefused: null };
+    const result = await withCause(await checkIdentity());
     const profile = local.profiles.find((p) => p.id === mode);
     const expected = profile?.kind === 'server' && profile.ludax?.country ? profile.ludax.country.toUpperCase() : null;
     await writeSession({ identity: { mode, result, expectedCountry: expected } });
+    const session = await readSession();
     if (!isError(result)) {
-      const session = await readSession();
       if (session.health.status === 'down' || session.health.status === 'auth') await setHealth({ status: 'ok' });
+    } else if (mode !== 'direct' && session.health.status !== 'conflict') {
+      // Both the check service and the fallback failed through this proxy: now it is a real
+      // proxy problem, reported with its cause.
+      if (result.error === 'auth') await setHealth({ status: 'auth', server: result.detail ?? '', at: Date.now() });
+      else if (result.detail && PROXY_ERROR.test(result.detail))
+        await setHealth({ status: 'down', error: result.detail, at: Date.now() });
     }
     await updateBadge();
     return result;
@@ -186,7 +212,8 @@ export async function runTest(input: TestInput): Promise<Identity | CheckError> 
     await writeLocal({ test: record });
     await chrome.alarms.create(RESTORE_ALARM, { when: record.expiresAt + 1000 });
     await reconcile();
-    return await checkIdentity({ timeoutMs: 12_000, fallback: false });
+    ownCheck = { error: null, authRefused: null };
+    return await withCause(await checkIdentity({ timeoutMs: 12_000, fallback: false }));
   } finally {
     await writeLocal({ test: null });
     await writeSession({ testSecrets: {} });
@@ -240,7 +267,7 @@ export async function setHealth(health: Health) {
   const { local } = await state();
   if (!local.settings.notifications || Date.now() - lastNotified < NOTIFY_EVERY_MS) return;
   lastNotified = Date.now();
-  const message = health.status === 'auth' ? t('healthAuth', health.server) : t('healthDown', health.error);
+  const message = health.status === 'auth' ? t('healthAuth', health.server) : explainNetError(health.error);
   try {
     await chrome.notifications.create('health', {
       type: 'basic',
@@ -260,7 +287,14 @@ export async function onRequestError(details: chrome.webRequest.OnErrorOccurredD
   // failed at the proxy, the login was refused.
   const answeredFor = attempts.server(details.requestId);
   attempts.clear(details.requestId);
-  if (testing || !PROXY_ERROR.test(details.error)) return;
+  const error = details.error.replace(/^net::/, '');
+  // The extension's own checks: only record the cause; the check result decides about health.
+  if (isOwnRequest(details)) {
+    if (PROXY_ERROR.test(error)) ownCheck.error = error;
+    if (answeredFor && PROXY_ERROR.test(error)) ownCheck.authRefused = answeredFor;
+    return;
+  }
+  if (testing || !PROXY_ERROR.test(error)) return;
   const { local } = await state();
   if (local.mode === 'direct') return;
   const session = await readSession();
@@ -269,8 +303,18 @@ export async function onRequestError(details: chrome.webRequest.OnErrorOccurredD
     await setHealth({ status: 'auth', server: answeredFor, at: Date.now() });
     return;
   }
-  if (session.health.status === 'down') return;
-  await setHealth({ status: 'down', error: details.error.replace(/^net::/, ''), at: Date.now() });
+  // One site failing through the proxy (a blocked site, a port the proxy refuses) is not the
+  // proxy being down: confirm with a check through the proxy before saying so.
+  verifyProxy();
+}
+
+let lastVerify = 0;
+
+/** Runs a connection check (at most every 20 s); its result sets or clears the health. */
+export function verifyProxy() {
+  if (testing || checking || Date.now() - lastVerify < 20_000) return;
+  lastVerify = Date.now();
+  void refreshIdentity();
 }
 
 export async function onMainFrameOk() {

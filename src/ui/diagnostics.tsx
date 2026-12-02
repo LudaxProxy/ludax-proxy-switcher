@@ -7,6 +7,7 @@ import type { Verdict } from '../lib/webrtc';
 import type { WebrtcState } from './hooks';
 import type { Health, IdentityState } from '../lib/store';
 import type { ActiveMode, Profile } from '../lib/model';
+import { explainNetError } from '../lib/net-errors';
 
 export function countryName(cc: string | null | undefined, fallback?: string | null): string {
   if (!cc) return fallback ?? '—';
@@ -27,7 +28,10 @@ export function typeLabel(type: Identity['type']): string {
   return type ? t(key[type] ?? 'idTypeUnknown') : t('idUnavailable');
 }
 
-export function errorText(e: CheckError['error'] | string): string {
+/** A failed check in words; with Chrome's error code (`detail`) it names the real cause. */
+export function errorText(e: CheckError['error'] | string, detail?: string): string {
+  if (e === 'auth') return t('healthAuth', detail ?? '');
+  if (detail) return explainNetError(detail);
   const map: Record<string, MessageKey> = {
     timeout: 'idErrorTimeout',
     network: 'idErrorNetwork',
@@ -95,7 +99,7 @@ export function leakText(webrtc: WebrtcState, identity: Identity | null): string
 }
 
 export function healthMessage(health: Health): string | null {
-  if (health.status === 'down') return t('healthDown', health.error);
+  if (health.status === 'down') return explainNetError(health.error);
   if (health.status === 'auth') return t('healthAuth', health.server);
   if (health.status === 'conflict') return t('healthConflict');
   return null;
@@ -199,7 +203,7 @@ export function CopyButton({ text, label = t('copy') }: { text: string; label?: 
 }
 
 export function reportText(identity: Identity | null, webrtc: WebrtcState & { verdict: Verdict | null }, modeName: string): string {
-  const lines = [`Ludax Proxy Switcher identity report (${new Date().toISOString()})`, `Mode: ${modeName}`];
+  const lines = [`LudaxProxy Switcher identity report (${new Date().toISOString()})`, `Mode: ${modeName}`];
   if (identity) {
     lines.push(
       `IP: ${identity.ip}`,

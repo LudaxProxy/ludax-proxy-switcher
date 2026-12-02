@@ -4,7 +4,7 @@
  * to English key by key. Placeholders: $1, $2 (positional, filled by t()).
  */
 export const en = {
-  extName: 'Ludax Proxy Switcher',
+  extName: 'LudaxProxy Switcher',
   extDescription: 'Free, open-source proxy switcher with a built-in leak and identity check. Works with any HTTP, HTTPS or SOCKS proxy.',
   cmdToggle: 'Turn the proxy on or off',
   cmdNext: 'Switch to the next profile',
@@ -110,7 +110,12 @@ export const en = {
   dnsPac: 'With a PAC script, DNS depends on what the script returns for each site.',
 
   // Health
-  healthDown: 'The proxy is not responding: $1',
+  healthDown: 'The proxy is not working ($1).',
+  netUnreachable: 'Cannot reach the proxy server ($1). Check the server name and port, and that the proxy is online.',
+  netRefused: 'The proxy answered but refused to open the connection ($1). Usually the login is not valid for this server (for example a plan for another port), the plan has no traffic left, or the proxy does not allow your IP.',
+  netSocks: 'The SOCKS connection failed ($1). Check that the protocol (SOCKS5, SOCKS4 or HTTP) matches this port.',
+  netCert: 'The HTTPS proxy’s certificate is not trusted ($1). If your provider has no HTTPS port, use HTTP.',
+  netAuth: 'The proxy asked for a login Chrome could not give ($1). Check the username and password, and use an HTTP or HTTPS port.',
   healthAuth: 'Wrong proxy username or password for $1.',
   healthConflict: 'Another extension controls Chrome’s proxy. Turn it off in chrome://extensions to use this one.',
   healthNotified: 'Proxy problem',
@@ -136,7 +141,7 @@ export const en = {
 
   // Profiles editor
   profNew: 'New proxy',
-  profNewLudax: 'Ludax proxy',
+  profNewLudax: 'LudaxProxy',
   profNewPac: 'PAC script',
   profNewSwitch: 'Auto switch',
   profName: 'Name',
@@ -186,7 +191,7 @@ export const en = {
   ruleRemove: 'Remove',
 
   // Ludax helper
-  ludaxTitle: 'Ludax proxy',
+  ludaxTitle: 'LudaxProxy',
   ludaxIntro: 'Paste the username and password from your Ludax dashboard. The login with your targeting is built here, on your computer.',
   ludaxProduct: 'Product',
   ludaxResidential: 'Residential',
@@ -202,7 +207,7 @@ export const en = {
   ludaxNewIpDone: 'New session made. The next check shows the new IP.',
   ludaxRestartHint: 'Chrome keeps using a proxy login until it restarts. After changing the country or session of a profile you already used, restart Chrome to apply it. The extension tells you when the result does not match.',
   ludaxErrUser: 'Paste your Ludax username (it starts with lx_).',
-  ludaxErrPass: 'Paste your Ludax proxy password.',
+  ludaxErrPass: 'Paste your LudaxProxy password.',
   ludaxErrCity: 'Premium needs a state before a city.',
   ludaxCode: 'Use in code',
   ludaxCodeHint: 'For scripts and tools. TLS plans are for code, not for browsing: they re-sign HTTPS with Ludax’s own certificate.',
@@ -263,19 +268,19 @@ export const en = {
   offerCode: '$1% off with code $2, applied automatically through these links',
   offerSee: 'See plans',
   offerDismiss: 'Dismiss',
-  offerRate: 'Is Ludax Proxy Switcher useful? A rating helps others find it.',
+  offerRate: 'Is LudaxProxy Switcher useful? A rating helps others find it.',
   offerRateYes: 'Rate it',
   offerRateNo: 'No thanks',
 
   // Welcome
-  welTitle: 'Welcome to Ludax Proxy Switcher',
+  welTitle: 'Welcome to LudaxProxy Switcher',
   welSub: 'Switch proxies in one click and see what websites see.',
   welStep1: 'Add a proxy',
   welStep1Text: 'Add one by hand, paste a list, or bring your SwitchyOmega backup.',
   welStep2: 'Run the identity check',
   welStep2Text: 'See your IP, country, connection type, WebRTC and time zone in one place.',
   welStep3: 'Pin the extension',
-  welStep3Text: 'Click the puzzle icon in Chrome’s toolbar, then the pin next to Ludax Proxy Switcher.',
+  welStep3Text: 'Click the puzzle icon in Chrome’s toolbar, then the pin next to LudaxProxy Switcher.',
   welOpenSettings: 'Open settings',
   welCheckNow: 'Check my connection',
   welPrivacy: 'No account, no analytics. Read the privacy policy.',
@@ -296,7 +301,7 @@ export const en = {
   // About
   aboutVersion: 'Version $1',
   aboutLicense: 'Free and open source under the GPL-3.0 licence. The Ludax name and logo are trademarks and are not covered by the licence.',
-  aboutBy: 'Made by Ludax Proxy',
+  aboutBy: 'Made by LudaxProxy',
 
   // Generic
   cancel: 'Cancel',

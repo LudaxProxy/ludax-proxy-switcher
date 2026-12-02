@@ -1,8 +1,8 @@
 ---
-title: Ludax Proxy Switcher
+title: LudaxProxy Switcher
 ---
 
-# Ludax Proxy Switcher
+# LudaxProxy Switcher
 
 A free, open-source proxy switcher for Chrome, with a built-in leak and identity check.
 

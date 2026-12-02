@@ -48,7 +48,14 @@ export async function startWhoami(proxies: Record<string, MockIdentity>) {
 
 export type ProxyLog = { auths: { user: string; pass: string }[]; challenges: number; connects: number };
 
-export async function startProxy(name: string, whoamiPort: number, login: { user: string; pass: string } | null, accept?: (u: string, p: string) => boolean) {
+export async function startProxy(
+  name: string,
+  whoamiPort: number,
+  login: { user: string; pass: string } | null,
+  accept?: ((u: string, p: string) => boolean) | null,
+  /** Answer every CONNECT with 403 (a proxy that refuses to open tunnels). */
+  refuseAll = false,
+) {
   const log: ProxyLog = { auths: [], challenges: 0, connects: 0 };
   const check = (header: string | undefined): Tunnel | null => {
     if (!login && !accept) return { proxy: name, user: '', pass: '' };
@@ -73,7 +80,7 @@ export async function startProxy(name: string, whoamiPort: number, login: { user
       return;
     }
     const [host, port] = (req.url ?? '').split(':');
-    if (host !== 'api.ludaxproxy.com' || port !== '443') {
+    if (refuseAll || host !== 'api.ludaxproxy.com' || port !== '443') {
       socket.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n');
       return;
     }

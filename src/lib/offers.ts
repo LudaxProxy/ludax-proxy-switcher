@@ -1,7 +1,7 @@
 /**
  * Which Ludax message (if any) to show. Pure: the caller passes state and stores the result.
  * Every offer is dismissible, frequency-capped, hidden with "Hide Ludax offers", and never
- * shown to someone already using a Ludax proxy. The extension only shows the code; it never
+ * shown to someone already using a LudaxProxy. The extension only shows the code; it never
  * applies it. EXTENSION10 was confirmed by the owner on 2026-12-02; VITE_OFFER_CODE overrides
  * it (empty hides the code).
  */

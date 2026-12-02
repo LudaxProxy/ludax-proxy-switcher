@@ -63,7 +63,7 @@ export function ReportPage({ local, session }: { local: LocalState; session: Ses
               {identity.source === 'trace' ? <p className="hint">{t('idFallbackNote')}</p> : null}
             </>
           ) : idState && isError(idState.result) ? (
-            <p className="err">{errorText(idState.result.error)}</p>
+            <p className="err">{errorText(idState.result.error, idState.result.detail)}</p>
           ) : (
             <div className="row muted"><span className="spinner" aria-hidden />{t('popupChecking')}</div>
           )}

@@ -14,6 +14,7 @@ import {
   setMode,
   syncProfiles,
   toggle,
+  verifyProxy,
   type TestInput,
 } from '../lib/engine';
 import { readCounters, writeLocal } from '../lib/store';
@@ -70,9 +71,8 @@ export default defineBackground(() => {
     if (d.type === 'main_frame' && d.statusCode < 500) void onMainFrameOk();
   }, { urls: ['<all_urls>'] });
 
-  chrome.proxy.onProxyError.addListener((d) => {
-    if (d.fatal) void setHealth({ status: 'down', error: d.error.replace(/^net::/, ''), at: Date.now() });
-  });
+  // Confirm with a real check before reporting anything (a single failure is often site-specific).
+  chrome.proxy.onProxyError.addListener(() => verifyProxy());
 
   chrome.commands.onCommand.addListener((command) => {
     if (command === 'toggle-proxy') void toggle();
