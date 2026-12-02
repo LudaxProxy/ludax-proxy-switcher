@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please never paste proxy passwords. Use “Copy report” in the Identity report (it contains no passwords) if it helps.
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      placeholder: Settings → About
+    validations:
+      required: true
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome version and OS
+      placeholder: chrome://version
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Proxy type
+      options: [HTTP, HTTPS, SOCKS5, SOCKS4, PAC URL, Auto switch, Ludax helper]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
