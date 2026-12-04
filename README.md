@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="marketing/screenshots/popup-dark.png" width="300" alt="The popup: active proxy, exit IP, country, connection type and leak checks">
+  <img src="marketing/screenshots/popup-protected-dark.png" width="300" alt="The popup with every check passing: WebRTC OK, time zone OK, TLS 1.3, proxy OK">
   <img src="marketing/screenshots/popup-location-dark.png" width="300" alt="The popup's country picker: type to search, with flags">
 </p>
 
@@ -34,6 +34,16 @@
 - **Safe by default**: if a proxy fails, traffic is blocked and you are told. It is never sent without the proxy behind your back.
 - **LudaxProxy profiles**: LudaxProxy customers paste their dashboard login, pick the Normal or Premium pool, a country (with flags and search), state, city, device (Premium) and sticky or rotating IPs. The login is built locally, changes apply without restarting Chrome, and the popup switches country in one click.
 - Keyboard shortcuts (Alt+Shift+P on/off, Alt+Shift+N next profile), light and dark theme, keyboard and screen-reader friendly.
+
+## WebRTC leak protection
+
+WebRTC can show websites your real IP address even while a proxy is on. The popup checks it the way websites see it, and **Protect** turns on Chrome's own “disable non-proxied UDP” setting in one click (**Undo** turns it off).
+
+| Before: WebRTC leaks your real address | After Protect: WebRTC OK |
+|---|---|
+| <img src="marketing/screenshots/popup-dark.png" width="300" alt="The popup warning that WebRTC reveals another address than the proxy"> | <img src="marketing/screenshots/popup-protected-dark.png" width="300" alt="The popup after Protect: WebRTC OK and Protection on"> |
+
+Addresses in the screenshots are examples.
 
 ## Time zone and language
 

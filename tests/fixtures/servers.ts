@@ -17,7 +17,8 @@ type Tunnel = { proxy: string; user: string; pass: string; seq?: number };
 /** mock-side remote port -> who carried it */
 const tunnels = new Map<number, Tunnel>();
 
-export type MockIdentity = { ip: string; country: string; cc: string; type: string };
+/** `org`: the network name the check reports (screenshots); tests get "Mock <proxy>". */
+export type MockIdentity = { ip: string; country: string; cc: string; type: string; org?: string };
 export const DIRECT_IDENTITY: MockIdentity = { ip: '9.9.9.9', country: 'Switzerland', cc: 'CH', type: 'residential' };
 
 export async function startWhoami(proxies: Record<string, MockIdentity>) {
@@ -39,7 +40,7 @@ export async function startWhoami(proxies: Record<string, MockIdentity>) {
         type: base.type,
         tls_profile: null,
         latency_ms: 3,
-        debug: { ja4: 't13d1516h2_8daaf6152771_02713d6af862', h2: '1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p', tls_version: 'TLSv1_3', http_version: 'HTTP/2', country_code: cc, asn: 64500, as_org: `Mock ${via?.proxy ?? 'direct'}`, user_agent: req.headers['user-agent'] ?? '', accept_language: req.headers['accept-language'] ?? '' },
+        debug: { ja4: 't13d1516h2_8daaf6152771_02713d6af862', h2: '1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p', tls_version: 'TLSv1_3', http_version: 'HTTP/2', country_code: cc, asn: 64500, as_org: base.org ?? `Mock ${via?.proxy ?? 'direct'}`, user_agent: req.headers['user-agent'] ?? '', accept_language: req.headers['accept-language'] ?? '' },
       }),
     );
   });

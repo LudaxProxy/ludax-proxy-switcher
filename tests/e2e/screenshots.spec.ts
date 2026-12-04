@@ -15,8 +15,8 @@ test('screenshots', async () => {
   test.setTimeout(120_000);
   mkdirSync(OUT, { recursive: true });
   const whoami = await startWhoami({
-    US: { ip: '172.58.21.140', country: 'United States', cc: 'US', type: 'residential' },
-    DE: { ip: '85.214.132.117', country: 'Germany', cc: 'DE', type: 'datacenter' },
+    US: { ip: '172.58.21.140', country: 'United States', cc: 'US', type: 'residential', org: 'Example Broadband' },
+    DE: { ip: '85.214.132.117', country: 'Germany', cc: 'DE', type: 'datacenter', org: 'Example Hosting' },
   });
   const us = await startProxy('US', whoami.port, null);
   const de = await startProxy('DE', whoami.port, null);
@@ -97,6 +97,14 @@ test('screenshots', async () => {
     await popup.keyboard.type('ger');
     await popup.waitForTimeout(300);
     await popup.screenshot({ path: `${OUT}/popup-location-${theme}.png`, fullPage: true });
+    // After Protect: websites no longer see the WebRTC address ("WebRTC OK", "Protection on").
+    await popup.keyboard.press('Escape');
+    await popup.getByRole('button', { name: 'Protect', exact: true }).click();
+    await popup.getByText('Protection on').waitFor({ timeout: 15_000 });
+    await popup.waitForTimeout(6000); // the WebRTC check runs again
+    await popup.screenshot({ path: `${OUT}/popup-protected-${theme}.png`, fullPage: true });
+    await popup.getByRole('button', { name: 'Undo', exact: true }).click();
+    await popup.waitForTimeout(500);
     await popup.close();
     const opt = await context.newPage();
     await opt.setViewportSize({ width: 1280, height: 800 });
