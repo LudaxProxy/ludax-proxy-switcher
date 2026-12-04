@@ -39,7 +39,7 @@ export async function startWhoami(proxies: Record<string, MockIdentity>) {
         type: base.type,
         tls_profile: null,
         latency_ms: 3,
-        debug: { ja4: 't13d1516h2_8daaf6152771_02713d6af862', h2: '1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p', tls_version: 'TLSv1_3', http_version: 'HTTP/2', country_code: cc, asn: 64500, as_org: `Mock ${via?.proxy ?? 'direct'}`, user_agent: req.headers['user-agent'] ?? '' },
+        debug: { ja4: 't13d1516h2_8daaf6152771_02713d6af862', h2: '1:65536;2:0;4:6291456;6:262144|15663105|0|m,a,s,p', tls_version: 'TLSv1_3', http_version: 'HTTP/2', country_code: cc, asn: 64500, as_org: `Mock ${via?.proxy ?? 'direct'}`, user_agent: req.headers['user-agent'] ?? '', accept_language: req.headers['accept-language'] ?? '' },
       }),
     );
   });

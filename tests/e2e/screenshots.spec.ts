@@ -67,8 +67,8 @@ test('screenshots', async () => {
     (v) => chrome.storage.local.set(v),
     {
       profiles: [
-        p('us', 'Ludax residential · US', us.port, '#8b5cf6', {
-          ludax: { product: 'residential', country: 'us', state: 'newyork', city: '', sticky: true, minutes: 30, session: 'a1b2c3d4' },
+        p('us', 'LudaxProxy · Normal pool · United States', us.port, '#8b5cf6', {
+          ludax: { product: 'residential', country: 'us', state: 'ny', city: 'newyork', sticky: true, minutes: 30, session: 'a1b2c3d4' },
         }),
         p('de', 'Office proxy · Frankfurt', de.port, '#22d3ee'),
         {
@@ -93,14 +93,25 @@ test('screenshots', async () => {
     await popup.getByText('172.58.21.140').waitFor();
     await popup.waitForTimeout(5500); // WebRTC check
     await popup.screenshot({ path: `${OUT}/popup-${theme}.png`, fullPage: true });
+    await popup.getByRole('button', { name: /^Location:/ }).click();
+    await popup.keyboard.type('ger');
+    await popup.waitForTimeout(300);
+    await popup.screenshot({ path: `${OUT}/popup-location-${theme}.png`, fullPage: true });
     await popup.close();
     const opt = await context.newPage();
     await opt.setViewportSize({ width: 1280, height: 800 });
-    for (const hash of ['profiles/us', 'report', 'profiles/auto']) {
+    for (const hash of ['profiles/us', 'report', 'profiles/auto', 'settings']) {
       await opt.goto(`chrome-extension://${id}/options.html#${hash}`);
       await opt.waitForTimeout(hash === 'report' ? 5500 : 600);
       await opt.screenshot({ path: `${OUT}/options-${hash.replace('/', '-')}-${theme}.png` });
     }
+    // The country picker, open and filtered by typing “u”.
+    await opt.goto(`chrome-extension://${id}/options.html#profiles/us`);
+    await opt.waitForTimeout(600);
+    await opt.getByRole('button', { name: /^Country:/ }).focus();
+    await opt.keyboard.press('u');
+    await opt.waitForTimeout(300);
+    await opt.screenshot({ path: `${OUT}/options-country-picker-${theme}.png` });
     await opt.close();
   }
   const welcome = await context.newPage();

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n/t';
+import { siteUrl } from '../../lib/links';
 import type { MessageKey } from '../../i18n/en';
 import logo from '../../assets/logo-256.png';
 import { useExtState, useTheme } from '../../ui/hooks';
@@ -61,7 +62,10 @@ export function Options() {
           </a>
         ))}
         <div className="spacer" />
-        <div className="mini">{t('aboutBy')}</div>
+        <div className="mini">
+          {t('madeBy')}{' '}
+          <a href={siteUrl('home', 'options_sidebar')} target="_blank" rel="noreferrer">LudaxProxy</a>
+        </div>
       </nav>
       <main className="main">
         {!state ? null : page === 'profiles' ? (
@@ -73,7 +77,7 @@ export function Options() {
         ) : page === 'report' ? (
           <ReportPage local={state.local} session={state.session} />
         ) : page === 'settings' ? (
-          <SettingsPage local={state.local} />
+          <SettingsPage local={state.local} session={state.session} />
         ) : page === 'help' ? (
           <HelpPage />
         ) : (

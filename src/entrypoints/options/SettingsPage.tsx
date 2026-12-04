@@ -1,9 +1,10 @@
 import { t } from '../../i18n/t';
-import { clearSync, type LocalState } from '../../lib/store';
+import { clearSync, type LocalState, type SessionState } from '../../lib/store';
+import { SpoofSettings } from '../../ui/spoof-settings';
 import type { Settings } from '../../lib/model';
 import { saveSettings } from '../../ui/hooks';
 
-export function SettingsPage({ local }: { local: LocalState }) {
+export function SettingsPage({ local, session }: { local: LocalState; session: SessionState }) {
   const s = local.settings;
   const set = (patch: Partial<Settings>) => void saveSettings(patch);
   return (
@@ -11,6 +12,8 @@ export function SettingsPage({ local }: { local: LocalState }) {
       <header className="page-head">
         <h1>{t('navSettings')}</h1>
       </header>
+      <div className="stack" style={{ gap: 16 }}>
+      <SpoofSettings settings={s} session={session} set={set} />
       <div className="card form" style={{ maxWidth: 640 }}>
         <label className="field">
           {t('setTheme')}
@@ -54,6 +57,7 @@ export function SettingsPage({ local }: { local: LocalState }) {
           <span>{t('setLanguage')}</span>
           <span className="hint">{t('setLanguageHint')}</span>
         </div>
+      </div>
       </div>
     </>
   );

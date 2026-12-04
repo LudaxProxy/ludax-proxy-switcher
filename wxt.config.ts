@@ -6,7 +6,7 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
     name: '__MSG_extName__',
-    short_name: 'Ludax Switcher',
+    short_name: 'LudaxProxy Switcher',
     description: '__MSG_extDescription__',
     default_locale: 'en',
     homepage_url: 'https://github.com/LudaxProxy/ludax-proxy-switcher',
@@ -14,6 +14,9 @@ export default defineConfig({
     permissions: [
       'proxy',
       'offscreen',
+      'browsingData',
+      'scripting',
+      'declarativeNetRequestWithHostAccess',
       'storage',
       'webRequest',
       'webRequestAuthProvider',

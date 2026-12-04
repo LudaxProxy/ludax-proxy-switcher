@@ -11,7 +11,9 @@
  */
 import { AttemptTracker, decideAuth } from './auth';
 import { buildConfig, serversInUse, type ChromeProxyConfig } from './pac';
-import { newId, serverKey, type Credential, type Profile, type ServerProfile } from './model';
+import { newId, serverKey, supportsAuth, type Credential, type Profile, type ServerProfile } from './model';
+import { applySpoof, desiredSpoof } from './spoof';
+import { isLudaxHost } from './ludax-format';
 import { isError, WHOAMI_HOST, type CheckError, type Identity } from './whoami';
 import { freshCheck } from './fresh-check';
 import {
@@ -187,6 +189,7 @@ export async function refreshIdentity(): Promise<Identity | CheckError> {
     const profile = local.profiles.find((p) => p.id === mode);
     const expected = profile?.kind === 'server' && profile.ludax?.country ? profile.ludax.country.toUpperCase() : null;
     await writeSession({ identity: { mode, result, expectedCountry: expected } });
+    await syncSpoof();
     const session = await readSession();
     if (!isError(result)) {
       if (session.health.status === 'down' || session.health.status === 'auth') await setHealth({ status: 'ok' });
@@ -401,3 +404,54 @@ export async function restoreFromSync(): Promise<number> {
 }
 
 export { serverKey };
+
+/* ---------------------------------------------------------------- time zone / language */
+
+/** Brings the time zone / language websites see in line with the settings and the proxy in use. */
+export async function syncSpoof(): Promise<void> {
+  const { local } = await state();
+  const session = await readSession();
+  const mode = local.mode;
+  const proxyOn = mode !== 'direct' && mode !== 'system';
+  const profile = local.profiles.find((p) => p.id === mode);
+  const ludax = profile?.kind === 'server' ? profile.ludax : undefined;
+  const id = session.identity;
+  const checked = id && id.mode === mode && !isError(id.result) ? id.result.countryCode : null;
+  const country = checked ?? (ludax?.country ? ludax.country.toUpperCase() : null);
+  const state_ = ludax && country === ludax.country.toUpperCase() ? ludax.state : undefined;
+  const want = desiredSpoof(local.settings, proxyOn, country, state_);
+  // Always applied: registered page scripts outlive the session record (Chrome restarts).
+  const applied = await applySpoof(want);
+  if (applied.tz === session.spoof.tz && applied.lang === session.spoof.lang) return;
+  await writeSession({ spoof: applied });
+}
+
+/* ---------------------------------------------------------------- proxy logins */
+
+const IP_HOST = /^(\d{1,3}(\.\d{1,3}){3}|\[?[0-9a-f:]+\]?|localhost)$/i;
+
+/**
+ * Chrome keeps a proxy login until it restarts (Phase 0 finding), so a new Ludax country or
+ * session would not apply. Clearing the browsing data of just the proxy's own address drops
+ * that saved login (tests/e2e: the new login is used at once, other sites' cookies stay).
+ * Only for the LudaxProxy gateway and IP-address proxies, which are not websites people use.
+ */
+export async function forgetChangedLogins(before: Record<string, Credential> | undefined, after: Record<string, Credential> | undefined) {
+  const { local } = await state();
+  const origins = new Set<string>();
+  for (const p of local.profiles) {
+    if (p.kind !== 'server' || !supportsAuth(p.scheme)) continue;
+    const a = before?.[p.id];
+    const b = after?.[p.id];
+    if (!a || !b || (a.username === b.username && a.password === b.password)) continue;
+    if (!isLudaxHost(p.host) && !IP_HOST.test(p.host)) continue;
+    const host = p.host.includes(':') && !p.host.startsWith('[') ? `[${p.host}]` : p.host;
+    origins.add(`${p.scheme}://${host}:${p.port}`);
+  }
+  if (!origins.size || !chrome.browsingData) return;
+  try {
+    await chrome.browsingData.remove({ origins: [...origins] as [string, ...string[]] }, { cookies: true });
+  } catch {
+    /* the warning about Chrome's saved login still covers this */
+  }
+}

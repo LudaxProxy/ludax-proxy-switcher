@@ -9,3 +9,5 @@ playwright-report/
 .env.*
 *.pem
 public/_locales/
+public/flags/
+public/spoof/

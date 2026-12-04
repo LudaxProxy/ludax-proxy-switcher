@@ -1,0 +1,211 @@
+/*
+ * LudaxProxy Switcher: shows websites the time zone and language of your proxy's country.
+ * Runs inside the page before any of the page's own scripts (registered only while the
+ * feature is on). It changes what Date, Intl and navigator report; it reads nothing from the
+ * page and sends nothing anywhere. The chosen zone / language come from the one-line files
+ * registered just before this one (globalThis.__lpsTz / __lpsLang), removed here at once.
+ */
+(() => {
+  const g = globalThis;
+  const TZ = typeof g.__lpsTz === 'string' ? g.__lpsTz : null;
+  const LANG = typeof g.__lpsLang === 'string' ? g.__lpsLang : null;
+  try {
+    delete g.__lpsTz;
+    delete g.__lpsLang;
+  } catch {
+    /* ignore */
+  }
+  if (!TZ && !LANG) return;
+
+  /* ---- keep replaced functions looking native ---------------------------------------- */
+  const fnToString = Function.prototype.toString;
+  const native = new WeakMap();
+  const toString = { toString() { return native.has(this) ? native.get(this) : fnToString.call(this); } }.toString;
+  native.set(toString, fnToString.call(fnToString));
+  Object.defineProperty(Function.prototype, 'toString', { value: toString, writable: true, configurable: true, enumerable: false });
+  const disguise = (fake, real) => {
+    native.set(fake, fnToString.call(real));
+    try {
+      Object.defineProperty(fake, 'name', { value: real.name, configurable: true });
+      Object.defineProperty(fake, 'length', { value: real.length, configurable: true });
+    } catch {
+      /* ignore */
+    }
+    return fake;
+  };
+  /** Replaces obj[key] (a method) with make(original); the replacement looks native. */
+  const method = (obj, key, make) => {
+    const d = Object.getOwnPropertyDescriptor(obj, key);
+    if (!d || typeof d.value !== 'function') return;
+    Object.defineProperty(obj, key, { ...d, value: disguise(make(d.value), d.value) });
+  };
+  const getter = (obj, key, get) => {
+    const d = Object.getOwnPropertyDescriptor(obj, key);
+    if (!d || !d.get) return;
+    Object.defineProperty(obj, key, { ...d, get: disguise(get, d.get) });
+  };
+  const wrapCtor = (holder, key, fix) => {
+    const Real = holder[key];
+    if (typeof Real !== 'function') return null;
+    const Fake = new Proxy(Real, {
+      construct: (target, args, newTarget) => Reflect.construct(target, fix(args), newTarget === Fake ? target : newTarget),
+      apply: (target, self, args) => Reflect.apply(target, self, fix(args)),
+    });
+    native.set(Fake, fnToString.call(Real));
+    Object.defineProperty(holder, key, { ...Object.getOwnPropertyDescriptor(holder, key), value: Fake });
+    return Real;
+  };
+
+  /* ---- language --------------------------------------------------------------------- */
+  const base = LANG ? LANG.split('-')[0] : null;
+  const languages = LANG ? Object.freeze(base === 'en' ? [LANG, 'en'] : [LANG, base, 'en-US', 'en']) : null;
+  if (LANG) {
+    const N = g.Navigator && g.Navigator.prototype;
+    if (N) {
+      getter(N, 'language', Object.getOwnPropertyDescriptor({ get language() { return LANG; } }, 'language').get);
+      getter(N, 'languages', Object.getOwnPropertyDescriptor({ get languages() { return languages; } }, 'languages').get);
+    }
+  }
+  const loc = (locales) => (locales === undefined && LANG ? LANG : locales);
+
+  /* ---- time zone -------------------------------------------------------------------- */
+  const RealDTF = Intl.DateTimeFormat;
+  let zoneOk = false;
+  if (TZ) {
+    try {
+      new RealDTF('en-US', { timeZone: TZ });
+      zoneOk = true;
+    } catch {
+      zoneOk = false;
+    }
+  }
+
+  // Every Intl constructor defaults to the chosen language; DateTimeFormat also to the zone.
+  for (const key of ['NumberFormat', 'Collator', 'PluralRules', 'RelativeTimeFormat', 'ListFormat', 'Segmenter', 'DisplayNames']) {
+    if (LANG) wrapCtor(Intl, key, (args) => [loc(args[0]), ...args.slice(1)]);
+  }
+  if (LANG || zoneOk)
+    wrapCtor(Intl, 'DateTimeFormat', (args) => {
+      const opts = args[1] === undefined ? {} : Object(args[1]);
+      const fixed = zoneOk && opts.timeZone === undefined ? { ...opts, timeZone: TZ } : args[1];
+      return [loc(args[0]), fixed, ...args.slice(2)];
+    });
+  if (LANG) {
+    method(Number.prototype, 'toLocaleString', (real) => ({ toLocaleString(locales, options) { return real.call(this, loc(locales), options); } }).toLocaleString);
+    method(String.prototype, 'localeCompare', (real) => ({ localeCompare(that, locales, options) { return real.call(this, that, loc(locales), options); } }).localeCompare);
+    if (g.BigInt) method(BigInt.prototype, 'toLocaleString', (real) => ({ toLocaleString(locales, options) { return real.call(this, loc(locales), options); } }).toLocaleString);
+  }
+
+  const RealDate = Date;
+  const P = RealDate.prototype;
+  const time = (d) => P.getTime.call(d); // throws on non-dates, like the real methods
+  const realOffset = P.getTimezoneOffset; // the browser's own, kept before it is replaced
+  const withZone = (options) => (zoneOk && (options === undefined || Object(options).timeZone === undefined) ? { ...(options === undefined ? {} : Object(options)), timeZone: TZ } : options);
+  for (const key of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
+    method(P, key, (real) => ({ [key](locales, options) { return real.call(this, loc(locales), withZone(options)); } })[key]);
+
+  if (!zoneOk) return;
+
+  const parts = new RealDTF('en-US', {
+    timeZone: TZ, hourCycle: 'h23', era: 'short', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+  });
+  const zoneName = new RealDTF('en-US', { timeZone: TZ, timeZoneName: 'long' });
+  const cache = new Map();
+  /** Minutes east of UTC in the chosen zone at instant t. */
+  const offset = (t) => {
+    if (!Number.isFinite(t)) return 0;
+    const key = Math.floor(t / 900000);
+    const hit = cache.get(key);
+    if (hit !== undefined) return hit;
+    const f = {};
+    for (const p of parts.formatToParts(new RealDate(t))) f[p.type] = p.value;
+    let year = Number(f.year);
+    if (f.era === 'BC' || f.era === 'B') year = 1 - year;
+    const d = new RealDate(0);
+    P.setUTCFullYear.call(d, year, Number(f.month) - 1, Number(f.day));
+    P.setUTCHours.call(d, Number(f.hour) % 24, Number(f.minute), Number(f.second), 0);
+    const whole = t - (((t % 1000) + 1000) % 1000);
+    const minutes = Math.round((time(d) - whole) / 60000);
+    if (cache.size > 2000) cache.clear();
+    cache.set(key, minutes);
+    return minutes;
+  };
+  /** The instant whose wall-clock time in the zone is `wall` (wall clock written as UTC ms). */
+  const fromWall = (wall) => {
+    if (!Number.isFinite(wall)) return NaN;
+    const first = wall - offset(wall) * 60000;
+    return wall - offset(first) * 60000;
+  };
+  const wallDate = (t) => new RealDate(t + offset(t) * 60000);
+
+  const UTC_GET = {
+    getFullYear: 'getUTCFullYear', getMonth: 'getUTCMonth', getDate: 'getUTCDate', getDay: 'getUTCDay', getHours: 'getUTCHours',
+    getMinutes: 'getUTCMinutes', getSeconds: 'getUTCSeconds', getMilliseconds: 'getUTCMilliseconds',
+  };
+  for (const [key, utc] of Object.entries(UTC_GET))
+    method(P, key, () => ({ [key]() { const t = time(this); return Number.isNaN(t) ? NaN : P[utc].call(wallDate(t)); } })[key]);
+  method(P, 'getYear', () => ({ getYear() { const t = time(this); return Number.isNaN(t) ? NaN : P.getUTCFullYear.call(wallDate(t)) - 1900; } }).getYear);
+  method(P, 'getTimezoneOffset', () => ({ getTimezoneOffset() { const t = time(this); return Number.isNaN(t) ? NaN : -offset(t) || 0; } }).getTimezoneOffset);
+
+  const UTC_SET = {
+    setFullYear: 'setUTCFullYear', setMonth: 'setUTCMonth', setDate: 'setUTCDate', setHours: 'setUTCHours',
+    setMinutes: 'setUTCMinutes', setSeconds: 'setUTCSeconds', setMilliseconds: 'setUTCMilliseconds',
+  };
+  for (const [key, utc] of Object.entries(UTC_SET))
+    method(P, key, () => ({
+      [key](...args) {
+        const t = time(this);
+        if (Number.isNaN(t) && key !== 'setFullYear') return NaN;
+        const wall = Number.isNaN(t) ? new RealDate(0) : wallDate(t);
+        P[utc].apply(wall, args);
+        return P.setTime.call(this, fromWall(time(wall)));
+      },
+    })[key]);
+
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  const yearText = (y) => (y < 0 ? '-' + pad(-y, 6) : pad(y, 4));
+  const dateText = (t) => {
+    const w = wallDate(t);
+    return `${DAYS[P.getUTCDay.call(w)]} ${MONTHS[P.getUTCMonth.call(w)]} ${pad(P.getUTCDate.call(w))} ${yearText(P.getUTCFullYear.call(w))}`;
+  };
+  const timeText = (t) => {
+    const w = wallDate(t);
+    const off = offset(t);
+    const sign = off < 0 ? '-' : '+';
+    const name = zoneName.formatToParts(new RealDate(t)).find((p) => p.type === 'timeZoneName')?.value ?? TZ;
+    return `${pad(P.getUTCHours.call(w))}:${pad(P.getUTCMinutes.call(w))}:${pad(P.getUTCSeconds.call(w))} GMT${sign}${pad(Math.floor(Math.abs(off) / 60))}${pad(Math.abs(off) % 60)} (${name})`;
+  };
+  method(P, 'toDateString', () => ({ toDateString() { const t = time(this); return Number.isNaN(t) ? 'Invalid Date' : dateText(t); } }).toDateString);
+  method(P, 'toTimeString', () => ({ toTimeString() { const t = time(this); return Number.isNaN(t) ? 'Invalid Date' : timeText(t); } }).toTimeString);
+  const dateToString = { toString() { const t = time(this); return Number.isNaN(t) ? 'Invalid Date' : `${dateText(t)} ${timeText(t)}`; } }.toString;
+  method(P, 'toString', () => dateToString);
+
+  // Strings without a zone, and dates built from parts, are read as wall-clock time in the zone.
+  const realParse = RealDate.parse;
+  const ZONED = /(z|[+-]\d\d(:?\d\d)?|\b(gmt|utc|ut)\b[^a-z]*)$/i;
+  const DATE_ONLY = /^\s*[+-]?\d{4,6}(-\d\d){0,2}\s*$/;
+  const parse = (s) => {
+    const str = String(s);
+    const t = realParse(str);
+    if (Number.isNaN(t) || ZONED.test(str.trim()) || /\b(gmt|utc)\b/i.test(str) || DATE_ONLY.test(str)) return t;
+    const realWall = t - realOffset.call(new RealDate(t)) * 60000;
+    return fromWall(realWall);
+  };
+  const FakeDate = new Proxy(RealDate, {
+    construct(target, args, newTarget) {
+      const nt = newTarget === FakeDate ? target : newTarget;
+      if (args.length === 1 && typeof args[0] === 'string') return Reflect.construct(target, [parse(args[0])], nt);
+      if (args.length >= 2) return Reflect.construct(target, [fromWall(RealDate.UTC(...args))], nt);
+      return Reflect.construct(target, args, nt);
+    },
+    apply() {
+      return dateToString.call(new RealDate());
+    },
+  });
+  native.set(FakeDate, fnToString.call(RealDate));
+  Object.defineProperty(RealDate, 'parse', { ...Object.getOwnPropertyDescriptor(RealDate, 'parse'), value: disguise({ parse(s) { return parse(s); } }.parse, realParse) });
+  Object.defineProperty(P, 'constructor', { ...Object.getOwnPropertyDescriptor(P, 'constructor'), value: FakeDate });
+  Object.defineProperty(g, 'Date', { ...Object.getOwnPropertyDescriptor(g, 'Date'), value: FakeDate });
+})();

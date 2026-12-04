@@ -114,3 +114,14 @@ body {
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
+
+.lx-quick { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; font-size: 12px; }
+.cc { display: inline-flex; align-items: center; gap: 5px; }
+/* Long names never widen the popup: everything shrinks and truncates inside its 360px. */
+.pop { grid-template-columns: minmax(0, 1fr); }
+.pop > *, .status, .status > *, .plist > *, .plist * { min-width: 0; }
+.lx-quick { grid-template-columns: auto minmax(0, 1fr); }
+/* The location picker floats over what is below, so the status box must not clip it. */
+.status { overflow: visible; }
+.status.on::before { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.combo.compact .combo-pop { width: 100%; }

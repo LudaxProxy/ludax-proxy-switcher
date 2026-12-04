@@ -28,9 +28,17 @@ The extension does not collect personal data. It has no analytics, no telemetry,
 
 The extension itself stores the result of each check only in Chrome's temporary session storage (cleared when Chrome closes). How Cloudflare and ipify handle requests is described in their own privacy policies.
 
+## Time zone and language
+
+While it is on (Settings → Time zone and language), the extension adds a small script to the web pages you open, before their own scripts, so they see the time zone and language you chose (by default, those of your proxy's country), and it sets the matching `Accept-Language` header. The script only changes what the page's date, language and number functions report. It reads nothing from pages and sends nothing anywhere.
+
+## Saved proxy logins
+
+When you change the login of the LudaxProxy gateway (for example a new country or session), the extension asks Chrome to clear the browsing data of the gateway's own address. That removes the login Chrome remembers for it, nothing else.
+
 ## Links to LudaxProxy
 
-Some messages in the extension link to pages on ludaxproxy.com. These links carry `utm_` parameters and the referral code `EXTENSION10`, so LudaxProxy can tell that a visit came from the extension and apply the extension discount. The website handles these like any other visit (see its own privacy policy). The extension shares nothing else. You can hide these messages in Settings (“Hide Ludax offers”).
+Some messages in the extension link to pages on ludaxproxy.com. These links carry `utm_` parameters and the referral code `EXTENSION10`, so LudaxProxy can tell that a visit came from the extension and apply the extension discount. The website handles these like any other visit (see its own privacy policy). The extension shares nothing else. You can hide these messages in Settings (“Hide LudaxProxy offers”).
 
 ## Your choices
 

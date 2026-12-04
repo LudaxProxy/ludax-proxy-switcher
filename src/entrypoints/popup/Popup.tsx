@@ -13,7 +13,10 @@ import {
   typeLabel,
 } from '../../ui/diagnostics';
 import { OfferCard } from '../../ui/offer';
-import { ludaxNewIp, openOptions } from '../../ui/actions';
+import { ludaxNewIp, ludaxSetCountry, openOptions } from '../../ui/actions';
+import { Combo, Flag } from '../../ui/combo';
+import { useCountryOptions, useGeo } from '../../ui/geo-hooks';
+import { ludaxName } from '../../ui/ludax-name';
 import { isError, type Identity } from '../../lib/whoami';
 import { addSiteRule, siteHost } from '../../lib/site-rules';
 import { writeLocal } from '../../lib/store';
@@ -117,7 +120,11 @@ export function Popup() {
         {identity ? (
           <div className="stack tight">
             <div className="ipline">
-              {identity.countryCode ? <span className="cc">{identity.countryCode}</span> : null}
+              {identity.countryCode ? (
+                <span className="cc">
+                  <Flag cc={identity.countryCode} size={16} /> {identity.countryCode}
+                </span>
+              ) : null}
               <span className="ip">{identity.ip}</span>
             </div>
             <div className="muted" style={{ fontSize: 12 }}>
@@ -135,7 +142,17 @@ export function Popup() {
             <span className="spinner" aria-hidden /> {t('popupChecking')}
           </div>
         )}
-        <StatusChips identity={identity} webrtc={webrtc} health={session.health} />
+        {active?.kind === 'server' && active.ludax && local.secrets[active.id]?.baseUser ? (
+          <LudaxLocation
+            pool={active.ludax.product}
+            country={active.ludax.country}
+            onPick={(cc) => {
+              setIpBeforeNewIp(identity ? { ip: identity.ip, at: Date.now() } : null);
+              void ludaxSetCountry(active.id, cc, (p) => (/^(Ludax|LudaxProxy)/.test(active.name) ? ludaxName(p.ludax!.product, cc) : p.name));
+            }}
+          />
+        ) : null}
+        <StatusChips identity={identity} webrtc={webrtc} health={session.health} spoof={session.spoof} />
       </section>
 
       {problem ? (
@@ -270,5 +287,17 @@ export function Popup() {
         </button>
       </footer>
     </main>
+  );
+}
+
+/** Quick country switch for the LudaxProxy profile in use. */
+function LudaxLocation({ pool, country, onPick }: { pool: 'residential' | 'premium'; country: string; onPick: (cc: string) => void }) {
+  const geo = useGeo(pool);
+  const options = useCountryOptions(geo, t('ludaxAnyCountry'));
+  return (
+    <div className="lx-quick">
+      <span className="muted">{t('popupLocation')}</span>
+      <Combo compact label={t('popupLocation')} options={options} value={country} onChange={onPick} placeholder={geo ? t('ludaxAnyCountry') : t('loading')} searchPlaceholder={t('ludaxSearchCountry')} emptyText={t('ludaxNoMatch')} />
+    </div>
   );
 }

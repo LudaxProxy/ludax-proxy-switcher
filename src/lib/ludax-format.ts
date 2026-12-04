@@ -12,14 +12,18 @@ import type { LudaxMeta } from './model';
  */
 export const LUDAX_GATEWAY = {
   host: 'gw.ludaxproxy.com',
-  ports: { residential: 8080, premium: 7777 },
-  socksPorts: { residential: 1080, premium: 7575 },
+  // As published on ludaxproxy.com/pricing (both are residential IPs: Normal and Premium pool).
+  ports: { residential: 7777, premium: 8080 },
+  socksPorts: { residential: 7575, premium: 1080 },
 } as const;
 
 export type LudaxProtocol = 'http' | 'socks5';
 
-/** Ports 0.1.x saved by default before the gateways swapped (residential 7777, premium 8080). */
-const OLD_PORTS = { residential: 7777, premium: 8080 } as const;
+/** Devices the Premium pool can target (`-os-`). */
+export const PREMIUM_DEVICES = ['windows', 'android', 'ios', 'macos'];
+
+/** Ports 0.1.3 wrongly set (it swapped the pools' ports); moved back on update. */
+const OLD_PORTS = { residential: 8080, premium: 7777 } as const;
 
 /**
  * Moves Ludax profiles still on the old default port to the current one. Ports the user typed
@@ -92,6 +96,7 @@ export function ludaxLogin(input: LudaxInput): LudaxLogin {
     if (state) password += `-state-${state}`;
     if (city && (input.product !== 'premium' || state)) password += `-city-${city}`;
   }
+  if (input.product === 'premium' && input.device && PREMIUM_DEVICES.includes(input.device)) password += `-os-${input.device}`;
   return { username, password };
 }
 

@@ -117,7 +117,7 @@ export function ReportPage({ local, session }: { local: LocalState; session: Ses
 
         <section className="card stack">
           <h2>{t('tzTitle')}</h2>
-          <TzPanel identity={identity} />
+          <TzPanel identity={identity} spoof={session.spoof} />
         </section>
 
         <section className="card stack">
@@ -135,7 +135,7 @@ export function ReportPage({ local, session }: { local: LocalState; session: Ses
           {' · '}
           <a href={siteUrl('ipv6', 'report_tools')} target="_blank" rel="noreferrer">IPv6 checker</a>
           {' · '}
-          <a href={siteUrl('tools', 'report_tools')} target="_blank" rel="noreferrer">Ludax free tools</a>
+          <a href={siteUrl('tools', 'report_tools')} target="_blank" rel="noreferrer">LudaxProxy free tools</a>
         </p>
       </div>
     </>

@@ -1,21 +1,23 @@
 {
   "name": "ludax-proxy-switcher",
   "description": "Free, open-source proxy switcher for Chrome with a built-in leak and identity check.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
-    "dev": "npm run locales && wxt",
-    "build": "npm run locales && wxt build",
-    "zip": "npm run locales && wxt zip",
+    "dev": "npm run locales && npm run assets && wxt",
+    "build": "npm run locales && npm run assets && wxt build",
+    "zip": "npm run locales && npm run assets && wxt zip",
     "locales": "node scripts/build-locales.mjs",
     "tz": "node scripts/build-tz.mjs",
     "postinstall": "wxt prepare",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
-    "verify": "npm run typecheck && npm run test && npm run build"
+    "verify": "npm run typecheck && npm run test && npm run build",
+    "assets": "node scripts/build-assets.mjs",
+    "geo": "node scripts/build-geo.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
@@ -32,6 +34,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@wxt-dev/module-react": "^1.1.0",
+    "country-flag-icons": "^1.6.20",
     "selfsigned": "^5.5.0",
     "sharp": "^0.35.6",
     "typescript": "^5.9.0",

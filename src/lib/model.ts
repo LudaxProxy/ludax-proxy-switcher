@@ -28,6 +28,8 @@ export const LudaxMeta = z.object({
   session: z.string().regex(/^([a-z0-9]{3,24})?$/i),
   /** HTTP for Chrome; SOCKS5 only for the "Use in code" snippets (Chrome cannot log in to SOCKS). */
   protocol: z.enum(['http', 'socks5']).optional(),
+  /** Premium pool only: the device the IP comes from (windows, android, ios, macos). */
+  device: z.string().max(16).optional(),
 });
 export type LudaxMeta = z.infer<typeof LudaxMeta>;
 
@@ -97,6 +99,11 @@ export const Settings = z.object({
   notifications: z.boolean(),
   hideOffers: z.boolean(),
   syncProfiles: z.boolean(),
+  /** Time zone / language websites see: match the proxy's country, a fixed choice, or off. */
+  tzMode: z.enum(['auto', 'manual', 'off']),
+  tzManual: z.string().max(64),
+  langMode: z.enum(['auto', 'manual', 'off']),
+  langManual: z.string().max(20),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -106,6 +113,10 @@ export const DEFAULT_SETTINGS: Settings = {
   notifications: true,
   hideOffers: false,
   syncProfiles: true,
+  tzMode: 'auto',
+  tzManual: '',
+  langMode: 'auto',
+  langManual: '',
 };
 
 export const PALETTE = ['#8b5cf6', '#60a5fa', '#22d3ee', '#7ee89a', '#eab308', '#f472b6', '#fb923c', '#a3a3a3'];

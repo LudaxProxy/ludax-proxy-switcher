@@ -22,12 +22,16 @@ import {
   ludaxLogin,
   ludaxProblem,
   newSession,
+  PREMIUM_DEVICES,
   snippets,
 } from '../../lib/ludax-format';
 import { siteUrl } from '../../lib/links';
 import { send } from '../../ui/hooks';
 import { countryName, CopyButton } from '../../ui/diagnostics';
-import zoneData from '../../data/tz-countries.json';
+import { Combo, Segmented } from '../../ui/combo';
+import { ludaxName } from '../../ui/ludax-name';
+import { useCountryOptions, useGeo } from '../../ui/geo-hooks';
+import { citiesOf, loadGeo, statesOf } from '../../lib/geo';
 
 type Kind = 'server' | 'ludax' | 'pac' | 'switch';
 
@@ -39,7 +43,7 @@ function blank(kind: Kind, count: number): Profile {
     return {
       id: newId(),
       kind: 'server',
-      name: 'Ludax residential',
+      name: ludaxName('residential', ''),
       color: '#8b5cf6',
       scheme: 'http',
       host: LUDAX_GATEWAY.host,
@@ -339,8 +343,6 @@ function ServerFields({
   );
 }
 
-const COUNTRIES = [...new Set(Object.values(zoneData.zones as Record<string, string[]>).flat())];
-
 function LudaxFields({
   draft,
   secret,
@@ -357,131 +359,229 @@ function LudaxFields({
   login: { username: string; password: string };
 }) {
   const ludax = draft.ludax!;
+  const pool = ludax.product;
+  const geo = useGeo(pool);
   const [show, setShow] = useState(false);
   const [reveal, setReveal] = useState(false);
   const [tab, setTab] = useState<'curl' | 'python' | 'node'>('curl');
   const setLudax = (p: Partial<typeof ludax>) => patch({ ludax: { ...ludax, ...p } });
-  const countries = useMemo(
-    () => COUNTRIES.map((cc) => [cc, countryName(cc)] as const).sort((a, b) => a[1].localeCompare(b[1])),
-    [],
-  );
   const protocol = ludax.protocol ?? 'http';
-  const socksPort = LUDAX_GATEWAY.socksPorts[ludax.product];
-  const code = snippets(login, { host: draft.host, port: protocol === 'socks5' ? socksPort : draft.port }, reveal, protocol);
+  const socksPort = LUDAX_GATEWAY.socksPorts[pool];
+  const shownPort = protocol === 'socks5' ? socksPort : draft.port;
+  const code = snippets(login, { host: draft.host, port: shownPort }, reveal, protocol);
+
+  const countries = useCountryOptions(geo, t('ludaxAnyCountry'));
+  const states = useMemo(
+    () => [{ value: '', label: t('ludaxAnyState') }, ...statesOf(geo, ludax.country).map(([value, label]) => ({ value, label }))],
+    [geo, ludax.country],
+  );
+  const cities = useMemo(
+    () => [{ value: '', label: t('ludaxAnyCity') }, ...citiesOf(geo, ludax.country, ludax.state).map(([value, label]) => ({ value, label }))],
+    [geo, ludax.country, ludax.state],
+  );
+
+  /** Switching pool: the port follows, and a location the new pool lacks is cleared. */
+  const switchPool = (product: 'residential' | 'premium') => {
+    if (product === pool) return;
+    patch({
+      ludax: { ...ludax, product, device: product === 'premium' ? ludax.device : undefined },
+      port: LUDAX_GATEWAY.ports[product],
+      name: /^(Ludax|LudaxProxy)\b/.test(draft.name) ? ludaxName(product, ludax.country) : draft.name,
+    });
+    void loadGeo(product).then((g) => {
+      const cc = ludax.country.toUpperCase();
+      const country = cc && g[cc] ? ludax.country : '';
+      const state = country && g[cc]!.s.some(([c]) => c === ludax.state) ? ludax.state : '';
+      const city = state && (g[cc]!.c[state] ?? []).some(([c]) => c === ludax.city) ? ludax.city : '';
+      if (country !== ludax.country || state !== ludax.state || city !== ludax.city)
+        patch({ ludax: { ...ludax, product, country, state, city, device: product === 'premium' ? ludax.device : undefined }, port: LUDAX_GATEWAY.ports[product] });
+    });
+  };
+  const setCountry = (country: string) =>
+    patch({
+      ludax: { ...ludax, country, state: '', city: '' },
+      name: /^(Ludax|LudaxProxy)\b/.test(draft.name) ? ludaxName(pool, country) : draft.name,
+    });
+
   return (
-    <>
+    <div className="lx">
       <p className="soft">{t('ludaxIntro')}</p>
-      <div className="grid2">
-        <label className="field">
-          {t('ludaxProduct')}
-          <select
-            value={ludax.product}
-            onChange={(e) => {
-              const product = e.target.value as 'residential' | 'premium';
-              patch({
-                ludax: { ...ludax, product },
-                port: LUDAX_GATEWAY.ports[product],
-                name: draft.name.startsWith('Ludax ') ? `Ludax ${product}` : draft.name,
-              });
-            }}
-          >
-            <option value="residential">{t('ludaxResidential')}</option>
-            <option value="premium">{t('ludaxPremium')}</option>
-          </select>
-        </label>
-        <label className="field">
-          {t('ludaxProtocol')}
-          <select value={protocol} onChange={(e) => setLudax({ protocol: e.target.value as 'http' | 'socks5' })}>
-            <option value="http">{t('ludaxProtoHttp')}</option>
-            <option value="socks5">{t('ludaxProtoSocks')}</option>
-          </select>
-        </label>
-      </div>
-      {protocol === 'socks5' ? <p className="hint">{t('ludaxSocksNote', String(socksPort), String(draft.port))}</p> : null}
-      <div className="grid2">
-        <label className="field">
-          {t('profHost')}
-          <input type="text" value={draft.host} onChange={(e) => patch({ host: e.target.value.trim() })} />
-        </label>
-        <label className="field">
-          {t('ludaxBrowserPort')}
-          <input type="number" value={draft.port} onChange={(e) => patch({ port: Number(e.target.value) })} />
-        </label>
-      </div>
-      <div className="grid2">
-        <label className="field">
-          {t('profUser')}
-          <input
-            type="text"
-            placeholder="resi-lx_… or lx_…"
-            autoComplete="off"
-            spellCheck={false}
-            value={secret.baseUser ?? ''}
-            onChange={(e) => {
-              const value = e.target.value;
-              setSecret({ ...secret, baseUser: value });
-              // A pasted prefix tells the product: premium-/premi- or resi-.
-              const product = /^\s*premi(um)?-/i.test(value) ? 'premium' : /^\s*resi-/i.test(value) ? 'residential' : null;
-              if (product && product !== ludax.product)
-                patch({ ludax: { ...ludax, product }, port: LUDAX_GATEWAY.ports[product] });
-            }}
-          />
-        </label>
-        <label className="field">
-          {t('profPass')}
-          <div className="row">
-            <input type={show ? 'text' : 'password'} autoComplete="new-password" value={secret.basePassword ?? ''} onChange={(e) => setSecret({ ...secret, basePassword: e.target.value })} />
-            <button type="button" className="btn small" onClick={() => setShow(!show)}>{show ? t('profHidePass') : t('profShowPass')}</button>
+
+      <section className="lx-block">
+        <h3><span className="lx-step">1</span>{t('ludaxStepAccount')}</h3>
+        <div className="grid2">
+          <label className="field">
+            {t('profUser')}
+            <input
+              type="text"
+              placeholder="resi-lx_… or lx_…"
+              autoComplete="off"
+              spellCheck={false}
+              value={secret.baseUser ?? ''}
+              onChange={(e) => {
+                const value = e.target.value;
+                setSecret({ ...secret, baseUser: value });
+                // A pasted prefix tells the pool: premium-/premi- or resi-.
+                const product = /^\s*premi(um)?-/i.test(value) ? 'premium' : /^\s*resi-/i.test(value) ? 'residential' : null;
+                if (product) switchPool(product);
+              }}
+            />
+          </label>
+          <label className="field">
+            {t('profPass')}
+            <div className="row">
+              <input type={show ? 'text' : 'password'} autoComplete="new-password" value={secret.basePassword ?? ''} onChange={(e) => setSecret({ ...secret, basePassword: e.target.value })} />
+              <button type="button" className="btn small" onClick={() => setShow(!show)}>{show ? t('profHidePass') : t('profShowPass')}</button>
+            </div>
+          </label>
+        </div>
+        {error === 'user' ? <p className="err">{t('ludaxErrUser')}</p> : error === 'password' ? <p className="err">{t('ludaxErrPass')}</p> : null}
+      </section>
+
+      <section className="lx-block">
+        <h3><span className="lx-step">2</span>{t('ludaxStepPool')}</h3>
+        <div className="grid2">
+          <div className="field">
+            <span>{t('ludaxProduct')}</span>
+            <Segmented
+              label={t('ludaxProduct')}
+              value={pool}
+              onChange={switchPool}
+              options={[
+                { value: 'residential', label: t('ludaxResidential'), sub: t('ludaxPoolSub', String(protocol === 'socks5' ? LUDAX_GATEWAY.socksPorts.residential : LUDAX_GATEWAY.ports.residential)) },
+                { value: 'premium', label: t('ludaxPremium'), sub: t('ludaxPoolSub', String(protocol === 'socks5' ? LUDAX_GATEWAY.socksPorts.premium : LUDAX_GATEWAY.ports.premium)) },
+              ]}
+            />
           </div>
-        </label>
-      </div>
+          <div className="field">
+            <span>{t('ludaxProtocol')}</span>
+            <Segmented
+              label={t('ludaxProtocol')}
+              value={protocol}
+              onChange={(p) => setLudax({ protocol: p })}
+              options={[
+                { value: 'http', label: 'HTTP', sub: t('ludaxProtoHttpSub') },
+                { value: 'socks5', label: 'SOCKS5', sub: t('ludaxProtoSocksSub') },
+              ]}
+            />
+          </div>
+        </div>
+        <div className="lx-endpoint">
+          <span className="hint">{t('ludaxEndpoint')}</span>
+          <code>{protocol === 'socks5' ? 'socks5' : 'http'}://{draft.host}:{shownPort}</code>
+          <CopyButton text={`${draft.host}:${shownPort}`} />
+        </div>
+        {protocol === 'socks5' ? <p className="hint">{t('ludaxSocksNote', String(socksPort), String(draft.port))}</p> : null}
+        <details className="lx-adv">
+          <summary>{t('ludaxGatewayAdv')}</summary>
+          <div className="grid2" style={{ marginTop: 8 }}>
+            <label className="field">
+              {t('profHost')}
+              <input type="text" value={draft.host} onChange={(e) => patch({ host: e.target.value.trim() })} />
+            </label>
+            <label className="field">
+              {t('ludaxBrowserPort')}
+              <input type="number" value={draft.port} onChange={(e) => patch({ port: Number(e.target.value) })} />
+            </label>
+          </div>
+        </details>
+      </section>
+
+      <section className="lx-block">
+        <h3>
+          <span className="lx-step">3</span>
+          {t('ludaxStepLocation')}
+          {geo ? <span className="hint lx-count">{t('ludaxPoolCountries', String(countries.length - 1), pool === 'premium' ? t('ludaxPremium') : t('ludaxResidential'))}</span> : null}
+        </h3>
+        <div className="grid3">
+          <div className="field">
+            <span>{t('ludaxCountry')}</span>
+            <Combo label={t('ludaxCountry')} options={countries} value={ludax.country} onChange={setCountry} placeholder={geo ? t('ludaxAnyCountry') : t('loading')} searchPlaceholder={t('ludaxSearchCountry')} emptyText={t('ludaxNoMatch')} />
+          </div>
+          <div className="field">
+            <span>{t('ludaxState')}</span>
+            <Combo
+              label={t('ludaxState')}
+              options={states}
+              value={ludax.state}
+              onChange={(state) => setLudax({ state, city: '' })}
+              disabled={!ludax.country || states.length < 2}
+              placeholder={ludax.country && states.length < 2 ? t('ludaxNoStates') : t('ludaxAnyState')}
+              searchPlaceholder={t('ludaxSearchState')}
+              emptyText={t('ludaxNoMatch')}
+            />
+          </div>
+          <div className="field">
+            <span>{t('ludaxCity')}</span>
+            <Combo
+              label={t('ludaxCity')}
+              options={cities}
+              value={ludax.city}
+              onChange={(city) => setLudax({ city })}
+              disabled={!ludax.state || cities.length < 2}
+              placeholder={ludax.state && cities.length < 2 ? t('ludaxNoCities') : t('ludaxAnyCity')}
+              searchPlaceholder={t('ludaxSearchCity')}
+              emptyText={t('ludaxNoMatch')}
+            />
+          </div>
+        </div>
+        {pool === 'premium' ? (
+          <div className="field">
+            <span>{t('ludaxDevice')}</span>
+            <Segmented
+              label={t('ludaxDevice')}
+              value={ludax.device ?? ''}
+              onChange={(device) => setLudax({ device: device || undefined })}
+              options={[{ value: '', label: t('ludaxAnyDevice') }, ...PREMIUM_DEVICES.map((d) => ({ value: d, label: DEVICE_NAMES[d] ?? d }))]}
+            />
+          </div>
+        ) : null}
+        {error === 'city_needs_state' ? <p className="err">{t('ludaxErrCity')}</p> : null}
+      </section>
+
+      <section className="lx-block">
+        <h3><span className="lx-step">4</span>{t('ludaxStepRotation')}</h3>
+        <Segmented
+          label={t('ludaxStepRotation')}
+          value={ludax.sticky ? 'sticky' : 'rotating'}
+          onChange={(v) => setLudax({ sticky: v === 'sticky', session: ludax.session || newSession() })}
+          options={[
+            { value: 'sticky', label: t('ludaxSticky'), sub: t('ludaxStickyHint') },
+            { value: 'rotating', label: t('ludaxRotating'), sub: t('ludaxRotatingHint') },
+          ]}
+        />
+        {ludax.sticky ? (
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <span className="hint">{t('ludaxMinutes')}</span>
+            {[10, 30, 60, 180, 1000].map((m) => (
+              <button key={m} type="button" className={`btn small${ludax.minutes === m ? ' primary' : ''}`} onClick={() => setLudax({ minutes: m })}>
+                {m < 60 ? `${m} min` : m === 1000 ? t('ludaxMax') : `${m / 60} h`}
+              </button>
+            ))}
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              style={{ width: 84 }}
+              aria-label={t('ludaxMinutes')}
+              value={ludax.minutes}
+              onChange={(e) => setLudax({ minutes: Math.max(1, Math.min(1000, Number(e.target.value) || 1)) })}
+            />
+            <button type="button" className="btn small" onClick={() => setLudax({ session: newSession() })}>↻ {t('ludaxNewIp')}</button>
+          </div>
+        ) : null}
+      </section>
+
       {!error && secret.baseUser && secret.basePassword ? (
-        <div className="field">
-          <span>{t('ludaxPreview')}</span>
-          <code className="hint" style={{ overflowWrap: 'anywhere' }}>
+        <div className="lx-preview">
+          <span className="hint">{t('ludaxPreview')}</span>
+          <code>
             {login.username} : ••••{login.password.slice(cleanBasePassword(secret.basePassword).length)} @ {draft.host}:{draft.port}
           </code>
         </div>
       ) : null}
-      {error === 'user' ? <p className="err">{t('ludaxErrUser')}</p> : error === 'password' ? <p className="err">{t('ludaxErrPass')}</p> : error === 'city_needs_state' ? <p className="err">{t('ludaxErrCity')}</p> : null}
-      <div className="grid3">
-        <label className="field">
-          {t('ludaxCountry')}
-          <select value={ludax.country} onChange={(e) => setLudax({ country: e.target.value })}>
-            <option value="">{t('ludaxAnyCountry')}</option>
-            {countries.map(([cc, name]) => (
-              <option key={cc} value={cc.toLowerCase()}>{name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          {t('ludaxState')}
-          <input type="text" disabled={!ludax.country} value={ludax.state} onChange={(e) => setLudax({ state: e.target.value })} />
-        </label>
-        <label className="field">
-          {t('ludaxCity')}
-          <input type="text" disabled={!ludax.country} value={ludax.city} onChange={(e) => setLudax({ city: e.target.value })} />
-        </label>
-      </div>
-      <div className="row" style={{ flexWrap: 'wrap', gap: 14 }}>
-        <label className="check">
-          <input type="checkbox" checked={ludax.sticky} onChange={(e) => setLudax({ sticky: e.target.checked, session: ludax.session || newSession() })} />
-          <span>
-            {t('ludaxSticky')}
-            <span className="hint" style={{ display: 'block' }}>{t('ludaxStickyHint')}</span>
-          </span>
-        </label>
-        {ludax.sticky ? (
-          <>
-            <label className="field" style={{ width: 110 }}>
-              {t('ludaxMinutes')}
-              <input type="number" min={1} max={1000} value={ludax.minutes} onChange={(e) => setLudax({ minutes: Math.max(1, Math.min(1000, Number(e.target.value) || 1)) })} />
-            </label>
-            <button type="button" className="btn small" onClick={() => setLudax({ session: newSession() })}>{t('ludaxNewIp')}</button>
-          </>
-        ) : null}
-      </div>
-      <p className="hint">{t('ludaxRestartHint')}</p>
+      <p className="hint">{t('ludaxInstantHint')}</p>
+
       <details className="card" style={{ background: 'var(--surface-2)' }}>
         <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('ludaxCode')}</summary>
         <div className="stack" style={{ marginTop: 10 }}>
@@ -502,11 +602,14 @@ function LudaxFields({
         </div>
       </details>
       <p className="hint">
-        {t('ludaxNoAccount')} <a href={siteUrl('residential', 'ludax_helper')} target="_blank" rel="noreferrer">{t('ludaxSeePlans')}</a>
+        {t('ludaxNoAccount')} <a href={siteUrl(pool === 'premium' ? 'pricing' : 'residential', 'ludax_helper')} target="_blank" rel="noreferrer">{t('ludaxSeePlans')}</a>
       </p>
-    </>
+    </div>
   );
 }
+
+const DEVICE_NAMES: Record<string, string> = { windows: 'Windows', android: 'Android', ios: 'iOS', macos: 'macOS' };
+
 
 function SwitchFields({ draft, local, patch }: { draft: SwitchProfile; local: LocalState; patch: (p: Partial<SwitchProfile>) => void }) {
   const servers = local.profiles.filter((p): p is ServerProfile => p.kind === 'server');

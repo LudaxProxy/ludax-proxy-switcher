@@ -13,6 +13,8 @@ import {
   setHealth,
   setMode,
   syncProfiles,
+  syncSpoof,
+  forgetChangedLogins,
   toggle,
   verifyProxy,
   type TestInput,
@@ -21,6 +23,7 @@ import { readCounters, readLocal, writeLocal } from '../lib/store';
 import { fixLudaxPorts } from '../lib/ludax-format';
 import { deliverCheckResult } from '../lib/fresh-check';
 import type { CheckError, Identity } from '../lib/whoami';
+import type { Credential } from '../lib/model';
 import { UNINSTALL_URL } from '../lib/links';
 
 export type Message =
@@ -46,13 +49,19 @@ export default defineBackground(() => {
       if (fixed) await writeLocal({ profiles: fixed });
     }
     await reconcile();
+    await syncSpoof();
   });
 
-  chrome.runtime.onStartup.addListener(() => void reconcile());
+  chrome.runtime.onStartup.addListener(() => void reconcile().then(syncSpoof));
 
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'local' && ('profiles' in changes || 'mode' in changes || 'settings' in changes || 'secrets' in changes)) {
+      if ('secrets' in changes) await forgetChangedLogins(
+          changes.secrets!.oldValue as Record<string, Credential> | undefined,
+          changes.secrets!.newValue as Record<string, Credential> | undefined,
+        );
       await reconcile();
+      void syncSpoof();
       if ('profiles' in changes || 'settings' in changes) void loadCache().then((c) => syncProfiles(c.local));
       if ('profiles' in changes || 'secrets' in changes) void refreshIdentity();
     }

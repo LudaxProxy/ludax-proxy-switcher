@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.4 (beta)
+
+- LudaxProxy profiles, redesigned: Normal pool and Premium pool (both residential), each with its own countries, states and cities from LudaxProxy's pools. Searchable pickers with flags: type “u” to jump to the countries starting with U.
+- Correct gateway ports: Normal pool HTTP 7777 / SOCKS5 7575, Premium pool HTTP 8080 / SOCKS5 1080 (0.1.3 had them swapped; saved profiles are fixed on update). Choosing SOCKS5 shows its port and address.
+- Premium pool: device targeting (Windows, Android, iOS, macOS).
+- Sticky or rotating IPs as a clear choice, with quick session lengths.
+- No more “restart Chrome”: when a LudaxProxy profile's country or session changes, the extension clears the login Chrome remembers for the gateway, so the new one applies at once.
+- Popup: change the country of the LudaxProxy profile in use in one click.
+- Time zone and language: while a proxy is on, websites see the time zone, language and Accept-Language of the proxy's country. Each can be set to match the proxy, a fixed choice, or off (Settings).
+- “Made by LudaxProxy” links to ludaxproxy.com; the name is LudaxProxy everywhere.
+
 ## 0.1.3 (beta)
 
 - Rotating proxies: every check opens a new connection, so “Check again” shows the new IP and location. Chrome used to reuse the same tunnel, and a rotating proxy only changes the IP per connection.

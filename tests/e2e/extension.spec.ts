@@ -229,7 +229,7 @@ test('worker stopped in the middle of a test: the user’s mode is restored on t
   expect((await proxySetting()).value).toEqual(expected);
 });
 
-test('Phase 0 finding: Chrome keeps an old login on the same server, and the extension notices', async () => {
+test('a new LudaxProxy country applies at once: the extension refreshes Chrome’s saved proxy login', async () => {
   const ludax = (country: string) => ({
     ludax: { product: 'residential', country, state: '', city: '', sticky: false, minutes: 30, session: '' },
   });
@@ -246,12 +246,13 @@ test('Phase 0 finding: Chrome keeps an old login on the same server, and the ext
   await page.waitForTimeout(500);
   const second = await msg({ type: 'check' });
   const identity = (await session()).identity;
-  // Whatever Chrome does, a mismatch between asked-for and actual country is surfaced.
-  if (second.countryCode !== 'DE') expect(identity.expectedCountry).toBe('DE');
+  // Chrome alone keeps the old login until it restarts (Phase 0); the extension clears it.
+  expect(second.countryCode).toBe('DE');
+  expect(identity.expectedCountry).toBe('DE');
   const finding = {
     firstCountry: first.countryCode,
     secondCountry: second.countryCode,
-    chromeKeptOldLogin: second.countryCode === 'US',
+    chromeKeptOldLogin: second.countryCode === 'US', // false since 0.1.4
     authsSeenByProxy: proxyGeo.log.auths.map((a) => a.pass),
   };
   mkdirSync('test-results', { recursive: true });
@@ -294,4 +295,37 @@ test('popup renders the active proxy and its checks', async () => {
   await expect(popup.getByText('1.0.0.1')).toBeVisible({ timeout: 15_000 });
   await expect(popup.getByRole('radio', { name: /B/ })).toHaveAttribute('aria-checked', 'true');
   await popup.close();
+});
+
+test('time zone and language: manual choice and “match the proxy” reach web pages', async () => {
+  const web = await context.newPage();
+  const seen = async () => {
+    await web.goto('https://api.ludaxproxy.com/whoami?page=' + Math.random());
+    const body = JSON.parse(await web.innerText('body'));
+    return web.evaluate((al) => ({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, al, offset: new Date(Date.UTC(2026, 0, 1)).getTimezoneOffset() }), body.debug.accept_language);
+  };
+  const settings = (patch: Record<string, unknown>) =>
+    page.evaluate((p) => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...(settings ?? {}), ...p } })), patch);
+  await msg({ type: 'setMode', mode: 'direct' });
+  await settings({ tzMode: 'manual', tzManual: 'Asia/Tokyo', langMode: 'manual', langManual: 'ja-JP' });
+  await expect.poll(async () => (await session()).spoof?.tz).toBe('Asia/Tokyo');
+  expect(await seen()).toEqual({ tz: 'Asia/Tokyo', lang: 'ja-JP', al: 'ja-JP,ja;q=0.9,en-US;q=0.8,en;q=0.7', offset: -540 });
+
+  // Auto: the country of the proxy in use (B reports Australia).
+  await settings({ tzMode: 'auto', langMode: 'auto' });
+  await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port)], secrets: { A: { username: 'alice', password: 'wonder' } } });
+  await msg({ type: 'setMode', mode: 'B' });
+  await msg({ type: 'check' });
+  await expect.poll(async () => (await session()).spoof).toEqual({ tz: 'Australia/Sydney', lang: 'en-AU' });
+  const au = await seen();
+  expect(au.tz).toBe('Australia/Sydney');
+  expect(au.lang).toBe('en-AU');
+
+  // Proxy off: auto gives the real values back.
+  await msg({ type: 'setMode', mode: 'direct' });
+  await expect.poll(async () => (await session()).spoof).toEqual({ tz: null, lang: null });
+  const real = await seen();
+  expect(real.tz).not.toBe('Australia/Sydney');
+  await settings({ tzMode: 'off', langMode: 'off' });
+  await web.close();
 });

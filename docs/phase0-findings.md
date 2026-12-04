@@ -16,7 +16,7 @@ Verified with a browser user agent (plain curl gets Cloudflare's 403): `/`, `/pr
 
 ## Ludax login format
 
-Mirrored from the Ludax dashboard's Generate tool (read-only): user `resi-<USER>` / `premium-<USER>`, password `<PASS>[-session-<hex>-time-<1..1000>][-country-<cc>[-state-<[a-z0-9]{1,40}>][-city-<[a-z0-9_]{1,60}>]]`; Premium needs a state before a city. Gateway `gw.ludaxproxy.com`, HTTP ports 7777 (residential) and 8080 (premium) at the time; since 0.1.3 the defaults are 8080 (residential) and 7777 (premium), SOCKS5 1080 and 7575, per the owner.
+Mirrored from the Ludax dashboard's Generate tool (read-only): user `resi-<USER>` / `premium-<USER>`, password `<PASS>[-session-<hex>-time-<1..1000>][-country-<cc>[-state-<[a-z0-9]{1,40}>][-city-<[a-z0-9_]{1,60}>]]`; Premium needs a state before a city. Gateway `gw.ludaxproxy.com`, Normal pool HTTP 7777 / SOCKS5 7575, Premium pool HTTP 8080 / SOCKS5 1080 (0.1.3 had these swapped; 0.1.4 fixes it and migrates saved profiles).
 
 ## Chrome behaviour (measured in Chromium with the built extension, `tests/e2e`)
 

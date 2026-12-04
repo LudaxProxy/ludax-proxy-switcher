@@ -109,14 +109,17 @@ export type SessionState = {
   health: Health;
   /** Logins for proxies tested without saving (pasted lists). */
   testSecrets: Record<string, Credential>;
+  /** Time zone / language websites are shown now (null = their real ones). */
+  spoof: { tz: string | null; lang: string | null };
 };
 
 export async function readSession(): Promise<SessionState> {
-  const raw = await chrome.storage.session.get(['identity', 'health', 'testSecrets']);
+  const raw = await chrome.storage.session.get(['identity', 'health', 'testSecrets', 'spoof']);
   return {
     identity: (raw.identity as IdentityState | undefined) ?? null,
     health: (raw.health as Health | undefined) ?? { status: 'ok' },
     testSecrets: parseSecrets(raw.testSecrets),
+    spoof: (raw.spoof as SessionState['spoof'] | undefined) ?? { tz: null, lang: null },
   };
 }
 

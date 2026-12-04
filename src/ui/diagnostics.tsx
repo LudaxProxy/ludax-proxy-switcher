@@ -9,6 +9,14 @@ import type { Health, IdentityState } from '../lib/store';
 import type { ActiveMode, Profile } from '../lib/model';
 import { explainNetError } from '../lib/net-errors';
 
+/** Time zone / language websites see: the extension's setting when on, else the browser's own. */
+export type SpoofNow = { tz: string | null; lang: string | null } | undefined;
+export function tzReport(cc: string | null | undefined, spoof: SpoofNow): TzReport {
+  const base = spoof?.lang?.split('-')[0];
+  const langs = spoof?.lang ? (base === 'en' ? [spoof.lang, 'en'] : [spoof.lang, base!, 'en-US', 'en']) : undefined;
+  return checkTz(cc ?? null, spoof?.tz ?? undefined, langs);
+}
+
 export function countryName(cc: string | null | undefined, fallback?: string | null): string {
   if (!cc) return fallback ?? '—';
   try {
@@ -63,12 +71,14 @@ export function StatusChips({
   identity,
   webrtc,
   health,
+  spoof,
 }: {
   identity: Identity | null;
   webrtc: WebrtcState & { verdict: Verdict | null };
   health: Health;
+  spoof?: SpoofNow;
 }) {
-  const tz = identity ? checkTz(identity.countryCode) : null;
+  const tz = identity ? tzReport(identity.countryCode, spoof) : null;
   const wv = webrtc.verdict;
   return (
     <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -120,8 +130,8 @@ export function dnsNote(mode: ActiveMode, profiles: Profile[]): string {
   return t('dnsProxied', p.scheme.toUpperCase());
 }
 
-export function TzPanel({ identity }: { identity: Identity | null }) {
-  const r: TzReport | null = identity ? checkTz(identity.countryCode) : null;
+export function TzPanel({ identity, spoof }: { identity: Identity | null; spoof?: SpoofNow }) {
+  const r: TzReport | null = identity ? tzReport(identity.countryCode, spoof) : null;
   if (!r || !identity?.countryCode) return <p className="muted">{t('tzUnknown')}</p>;
   const country = countryName(identity.countryCode, identity.country);
   const zones = countryZones(identity.countryCode);
@@ -131,6 +141,7 @@ export function TzPanel({ identity }: { identity: Identity | null }) {
         {r.timezone === 'ok' ? t('tzOk', r.timeZone) : t('tzMismatch', r.timeZone, country)}
       </p>
       {r.timezone === 'mismatch' && zones[0] ? <p className="hint">{t('tzHint', zones[0])}</p> : null}
+      {spoof?.tz || spoof?.lang ? <p className="hint">{t('tzSetByExt')}</p> : null}
       {r.language !== 'unknown' ? (
         <p className={r.language === 'ok' ? '' : 'soft'}>
           {r.language === 'ok' ? t('langOk', r.languages[0] ?? '') : t('langMismatch', r.languages[0] ?? '')}
