@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.5 (beta)
+
+- “Any country” is now **Worldwide**, with a globe icon, in the country pickers and profile names.
+- The extension's pages moved to ludaxproxy.com: product page (ludaxproxy.com/chrome-extension), privacy policy and the page shown after removal. The extension's homepage link points there.
+- Profiles: the list on the options page scrolls when there are many, with the add buttons always in view.
+- Proxy tester and import: a preview of every supported line format, with examples.
+- “Made by LudaxProxy”: the link is shown in purple.
+- Docs: a time zone and language guide (docs/time-zone-and-language.md); README with current screenshots.
+
 ## 0.1.4 (beta)
 
 - LudaxProxy profiles, redesigned: Normal pool and Premium pool (both residential), each with its own countries, states and cities from LudaxProxy's pools. Searchable pickers with flags: type “u” to jump to the countries starting with U.

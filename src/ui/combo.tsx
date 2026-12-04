@@ -27,7 +27,19 @@ export function filterOptions(options: ComboOption[], query: string): ComboOptio
   return scored.sort((a, b) => a[0] - b[0]).map(([, o]) => o);
 }
 
+/** Flag code for "Worldwide" (no country chosen): drawn as a globe. */
+export const WORLD = 'world';
+
 export function Flag({ cc, size = 18 }: { cc?: string | null; size?: number }) {
+  if (cc === WORLD)
+    return (
+      <svg className="flag globe" width={size} height={Math.round(size * 0.67)} viewBox="0 0 24 16" aria-hidden>
+        <g fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round">
+          <circle cx="12" cy="8" r="6.6" />
+          <path d="M5.4 8h13.2M12 1.4c2 1.9 2.9 4.1 2.9 6.6s-.9 4.7-2.9 6.6M12 1.4C10 3.3 9.1 5.5 9.1 8s.9 4.7 2.9 6.6" />
+        </g>
+      </svg>
+    );
   if (!cc || !/^[A-Za-z]{2}$/.test(cc)) return <span className="flag none" style={{ width: size, height: Math.round(size * 0.67) }} aria-hidden />;
   return (
     <img

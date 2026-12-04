@@ -19,14 +19,16 @@ export const PAGES = {
   products: '/products',
   residential: '/products/residential-proxies',
   residentialTls: '/products/residential-tls-proxies',
+  extension: '/chrome-extension',
 } as const;
 
 export type Page = keyof typeof PAGES;
 
 export const REPO = 'https://github.com/LudaxProxy/ludax-proxy-switcher';
-export const DOCS = 'https://ludaxproxy.github.io/ludax-proxy-switcher';
-export const PRIVACY_URL = `${DOCS}/privacy.html`;
-export const UNINSTALL_URL = `${DOCS}/uninstall.html`;
+/** The extension's own pages on ludaxproxy.com: product page, privacy policy, goodbye page. */
+export const EXTENSION_PAGE = `${SITE}${PAGES.extension}`;
+export const PRIVACY_URL = `${EXTENSION_PAGE}/privacy`;
+export const UNINSTALL_URL = `${EXTENSION_PAGE}/uninstalled`;
 export const ISSUES_URL = `${REPO}/issues/new/choose`;
 /** Filled in once the store listing exists; until then the rating prompt stays hidden. */
 export const STORE_REVIEWS_URL: string = '';

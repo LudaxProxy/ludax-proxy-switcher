@@ -212,7 +212,8 @@ export const en = {
   ludaxSocksNote: 'SOCKS5 (port $1) works in apps and scripts: see “Use in code” below. Chrome cannot send a username and password to SOCKS5 proxies, so in Chrome this profile connects over HTTP (port $2). Same IPs and same targeting.',
   ludaxPoolCountries: '$1 countries in the $2',
   ludaxCountry: 'Country',
-  ludaxAnyCountry: 'Any country (random)',
+  ludaxAnyCountry: 'Worldwide',
+  ludaxAnyCountryHint: 'Any country',
   ludaxSearchCountry: 'Search countries…',
   ludaxState: 'State / region',
   ludaxAnyState: 'Any state',
@@ -247,7 +248,6 @@ export const en = {
 
   // Import / export
   impPaste: 'Paste a proxy list',
-  impPasteHint: 'One per line: host:port, host:port:user:pass, user:pass@host:port, optionally with http:// https:// socks4:// socks5://',
   impDefaultScheme: 'Protocol when none is given',
   impPreview: 'Preview',
   impFound: '$1 proxies found',
@@ -274,6 +274,9 @@ export const en = {
   testFail: 'Failed',
   testRunning: 'Testing…',
   testPasteHint: 'Or paste up to 25 proxies to test without saving them',
+  fmtTitle: 'Supported formats',
+  fmtSchemes: 'One per line · http, https, socks4, socks5',
+  fmtNote: 'Lines starting with # and CSV header rows are skipped. Chrome cannot log in to SOCKS proxies: SOCKS lines work without a username and password.',
   testUnreliable: 'Need reliable IPs? LudaxProxy residential proxies',
 
   // Settings

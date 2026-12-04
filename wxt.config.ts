@@ -9,7 +9,7 @@ export default defineConfig({
     short_name: 'LudaxProxy Switcher',
     description: '__MSG_extDescription__',
     default_locale: 'en',
-    homepage_url: 'https://github.com/LudaxProxy/ludax-proxy-switcher',
+    homepage_url: 'https://ludaxproxy.com/chrome-extension',
     minimum_chrome_version: '116',
     permissions: [
       'proxy',

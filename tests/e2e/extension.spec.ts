@@ -292,7 +292,7 @@ test('popup renders the active proxy and its checks', async () => {
   await msg({ type: 'setMode', mode: 'B' });
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extId}/popup.html`);
-  await expect(popup.getByText('1.0.0.1')).toBeVisible({ timeout: 15_000 });
+  await expect(popup.getByText('1.0.0.1', { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(popup.getByRole('radio', { name: /B/ })).toHaveAttribute('aria-checked', 'true');
   await popup.close();
 });

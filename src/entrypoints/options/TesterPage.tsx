@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { t } from '../../i18n/t';
+import { FORMAT_PLACEHOLDER, FormatPreview } from '../../ui/formats';
 import { DEFAULT_BYPASS } from '../../lib/pac';
 import { parseProxyList, maskedLine } from '../../lib/parse';
 import type { LocalState } from '../../lib/store';
@@ -99,8 +100,9 @@ export function TesterPage({ local }: { local: LocalState }) {
         <section className="card form">
           <label className="field">
             {t('testPasteHint')}
-            <textarea rows={4} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea rows={4} spellCheck={false} value={text} placeholder={FORMAT_PLACEHOLDER} onChange={(e) => setText(e.target.value)} />
           </label>
+          <FormatPreview />
           <div><button type="button" className="btn" disabled={!text.trim()} onClick={addPasted}>{t('impPreview')}</button></div>
         </section>
         <OfferCard local={local} identity={null} webrtc={null} testerFailures={failures} />

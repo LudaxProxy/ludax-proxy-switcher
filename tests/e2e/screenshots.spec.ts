@@ -90,7 +90,7 @@ test('screenshots', async () => {
     const popup = await context.newPage();
     await popup.setViewportSize({ width: 360, height: 600 });
     await popup.goto(`chrome-extension://${id}/popup.html`);
-    await popup.getByText('172.58.21.140').waitFor();
+    await popup.getByText('172.58.21.140', { exact: true }).waitFor();
     await popup.waitForTimeout(5500); // WebRTC check
     await popup.screenshot({ path: `${OUT}/popup-${theme}.png`, fullPage: true });
     await popup.getByRole('button', { name: /^Location:/ }).click();
@@ -100,7 +100,7 @@ test('screenshots', async () => {
     await popup.close();
     const opt = await context.newPage();
     await opt.setViewportSize({ width: 1280, height: 800 });
-    for (const hash of ['profiles/us', 'report', 'profiles/auto', 'settings']) {
+    for (const hash of ['profiles/us', 'report', 'profiles/auto', 'settings', 'tester']) {
       await opt.goto(`chrome-extension://${id}/options.html#${hash}`);
       await opt.waitForTimeout(hash === 'report' ? 5500 : 600);
       await opt.screenshot({ path: `${OUT}/options-${hash.replace('/', '-')}-${theme}.png` });

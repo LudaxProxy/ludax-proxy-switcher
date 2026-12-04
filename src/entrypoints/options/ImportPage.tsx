@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { t } from '../../i18n/t';
+import { FORMAT_PLACEHOLDER, FormatPreview } from '../../ui/formats';
 import type { Scheme } from '../../lib/model';
 import { maskedLine, parseProxyList, type ParseResult } from '../../lib/parse';
 import { importOmega } from '../../lib/omega-import';
@@ -81,8 +82,8 @@ export function ImportPage({ local }: { local: LocalState }) {
 
         <section className="card form">
           <h2>{t('impPaste')}</h2>
-          <p className="hint">{t('impPasteHint')}</p>
-          <textarea rows={7} value={text} spellCheck={false} placeholder={'1.2.3.4:8080\nproxy.example.com:3128:user:pass\nsocks5://10.0.0.2:1080'} onChange={(e) => { setText(e.target.value); setPreview(null); }} />
+          <FormatPreview />
+          <textarea rows={7} value={text} spellCheck={false} placeholder={FORMAT_PLACEHOLDER} onChange={(e) => { setText(e.target.value); setPreview(null); }} />
           <div className="row">
             <label className="field" style={{ width: 220 }}>
               {t('impDefaultScheme')}
