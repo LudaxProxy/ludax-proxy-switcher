@@ -1,0 +1,8 @@
+title: LudaxProxy Switcher
+description: Free, open-source proxy switcher for Chrome with a built-in WebRTC, time zone and IP leak check. Works with any HTTP, HTTPS or SOCKS proxy.
+theme: jekyll-theme-primer
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+exclude:
+  - phase0-findings.md

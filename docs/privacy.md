@@ -1,6 +1,9 @@
 ---
 title: Privacy policy – LudaxProxy Switcher
 permalink: /privacy.html
+description: Privacy policy of the LudaxProxy Switcher Chrome extension. The current version is on ludaxproxy.com.
+canonical_url: https://ludaxproxy.com/chrome-extension/privacy
+sitemap: false
 ---
 
 # Privacy policy

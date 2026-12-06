@@ -1,10 +1,15 @@
+---
+title: Time zone and language – LudaxProxy Switcher
+description: How LudaxProxy Switcher sets the browser's time zone and language to the proxy's country, so websites don't see a mismatch between your IP and your clock.
+---
+
 # Time zone and language
 
 A proxy changes the IP address websites see. Your browser still tells them your own time zone and language, and many sites compare the two: an IP in Germany with a browser set to New York time and US English is a common reason for extra checks, captchas or blocked sign-ups.
 
 LudaxProxy Switcher fixes that mismatch. While a proxy is on, websites see the time zone and language of the proxy's country.
 
-![Settings: time zone and language](../marketing/screenshots/options-settings-dark.png)
+![Settings: time zone and language](https://raw.githubusercontent.com/LudaxProxy/ludax-proxy-switcher/main/marketing/screenshots/options-settings-dark.png)
 
 ## What changes
 
