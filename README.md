@@ -10,8 +10,14 @@
 </p>
 
 <p align="center">
+  <a href="https://chromewebstore.google.com/detail/ludaxproxy-switcher/enkmkgpplmgdpdolflemmnkhkpnmngpi?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=extension"><img src="https://img.shields.io/badge/Chrome_Web_Store-Add_to_Chrome-7c3aed?logo=googlechrome&amp;logoColor=white" alt="Add to Chrome from the Chrome Web Store"></a>
+  <a href="https://chromewebstore.google.com/detail/ludaxproxy-switcher/enkmkgpplmgdpdolflemmnkhkpnmngpi?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=extension"><img src="https://img.shields.io/chrome-web-store/v/enkmkgpplmgdpdolflemmnkhkpnmngpi?label=version&amp;color=7c3aed" alt="Chrome Web Store version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-7c3aed" alt="License: GPL-3.0"></a>
+</p>
+
+<p align="center">
   <a href="https://ludaxproxy.com/chrome-extension?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=extension"><b>Product page</b></a> ·
-  <a href="https://github.com/LudaxProxy/ludax-proxy-switcher/releases">Download</a> ·
+  <a href="https://chromewebstore.google.com/detail/ludaxproxy-switcher/enkmkgpplmgdpdolflemmnkhkpnmngpi?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=extension">Chrome Web Store</a> ·
   <a href="docs/time-zone-and-language.md">Time zone and language</a> ·
   <a href="https://ludaxproxy.com/chrome-extension/privacy">Privacy</a>
 </p>
@@ -67,7 +73,9 @@ Reload tabs that were already open. Details: [docs/time-zone-and-language.md](do
 
 ## Install
 
-Until the Chrome Web Store listing is live: download the zip from [Releases](https://github.com/LudaxProxy/ludax-proxy-switcher/releases), unzip it, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the unzipped folder (the one with `manifest.json`).
+**From the Chrome Web Store (recommended):** open [LudaxProxy Switcher on the Chrome Web Store](https://chromewebstore.google.com/detail/ludaxproxy-switcher/enkmkgpplmgdpdolflemmnkhkpnmngpi?utm_source=github&utm_medium=readme&utm_campaign=extension), click **Add to Chrome**, then **Add extension**. Chrome keeps it up to date. Pin it from the puzzle icon so its badge shows the country you browse from.
+
+**By hand** (if the store listing is not offered in your country, or to try a pre-release): download the zip from [Releases](https://github.com/LudaxProxy/ludax-proxy-switcher/releases), unzip it, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the unzipped folder (the one with `manifest.json`). A copy loaded this way does not update by itself.
 
 ## Privacy
 
