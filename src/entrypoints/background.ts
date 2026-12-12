@@ -14,6 +14,7 @@ import {
   setMode,
   syncProfiles,
   syncSpoof,
+  syncWebrtc,
   forgetChangedLogins,
   toggle,
   verifyProxy,
@@ -50,9 +51,10 @@ export default defineBackground(() => {
     }
     await reconcile();
     await syncSpoof();
+    await syncWebrtc();
   });
 
-  chrome.runtime.onStartup.addListener(() => void reconcile().then(syncSpoof));
+  chrome.runtime.onStartup.addListener(() => void reconcile().then(syncSpoof).then(syncWebrtc));
 
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'local' && ('profiles' in changes || 'mode' in changes || 'settings' in changes || 'secrets' in changes)) {
@@ -62,6 +64,7 @@ export default defineBackground(() => {
         );
       await reconcile();
       void syncSpoof();
+      if ('mode' in changes || 'settings' in changes) void syncWebrtc();
       if ('profiles' in changes || 'settings' in changes) void loadCache().then((c) => syncProfiles(c.local));
       if ('profiles' in changes || 'secrets' in changes) void refreshIdentity();
     }

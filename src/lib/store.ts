@@ -48,6 +48,8 @@ const LOCAL_DEFAULTS = {
   settings: DEFAULT_SETTINGS,
   test: null as TestRecord | null,
   counters: null as Counters | null,
+  /** True while the WebRTC protection in force is the one webrtcAuto turned on. */
+  webrtcAutoApplied: false,
 };
 
 export type LocalState = typeof LOCAL_DEFAULTS;
@@ -84,6 +86,7 @@ export async function readLocal(): Promise<LocalState> {
     settings: settings.success ? settings.data : DEFAULT_SETTINGS,
     test: test.success ? test.data : null,
     counters: counters.success ? counters.data : null,
+    webrtcAutoApplied: raw.webrtcAutoApplied === true,
   };
 }
 

@@ -194,6 +194,7 @@ label.field { display: grid; gap: 5px; font-weight: 500; color: var(--text-soft)
 
 .check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
 .check input { margin: 2px 0 0; accent-color: var(--accent-solid); }
+.check .hint { display: block; margin-top: 2px; }
 
 /* ---------- surfaces */
 .card {

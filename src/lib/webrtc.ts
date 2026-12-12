@@ -112,6 +112,18 @@ export function verdict(report: WebrtcReport, site: SiteIp): Verdict {
 export type WebrtcPolicy = 'default' | 'default_public_and_private_interfaces' | 'default_public_interface_only' | 'disable_non_proxied_udp';
 export const PROTECTED_POLICY: WebrtcPolicy = 'disable_non_proxied_udp';
 
+export type PolicyControl = { value: WebrtcPolicy | null; controllable: boolean; ours: boolean };
+
+/**
+ * Automatic protection: on while a proxy is on, off again afterwards, but only if it was the
+ * automatic switch that turned it on. Protection the user turned on by hand is never undone,
+ * and a setting another extension controls is never touched.
+ */
+export function autoWebrtcAction(want: boolean, policy: PolicyControl, appliedByAuto: boolean): 'protect' | 'release' | 'none' {
+  if (want) return policy.controllable && policy.value !== PROTECTED_POLICY ? 'protect' : 'none';
+  return appliedByAuto && policy.ours ? 'release' : 'none';
+}
+
 /**
  * What websites can read. Chrome applies its WebRTC setting to web pages but not to extension
  * pages, where this check runs (measured: with "disable non-proxied UDP" a website gets no

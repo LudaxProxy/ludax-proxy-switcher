@@ -90,10 +90,12 @@ export function useWebrtcPolicy() {
   }, [load]);
   const protect = async () => {
     await chrome.privacy.network.webRTCIPHandlingPolicy.set({ value: PROTECTED_POLICY as chrome.privacy.IPHandlingPolicy });
+    await chrome.storage.local.set({ webrtcAutoApplied: false });
     await load();
   };
   const undo = async () => {
     await chrome.privacy.network.webRTCIPHandlingPolicy.clear({});
+    await chrome.storage.local.set({ webrtcAutoApplied: false });
     await load();
   };
   return { policy, protect, undo, protectedNow: policy.value === PROTECTED_POLICY };

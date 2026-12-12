@@ -13,6 +13,7 @@ import { AttemptTracker, decideAuth } from './auth';
 import { buildConfig, serversInUse, type ChromeProxyConfig } from './pac';
 import { newId, serverKey, supportsAuth, type Credential, type Profile, type ServerProfile } from './model';
 import { applySpoof, desiredSpoof } from './spoof';
+import { autoWebrtcAction, PROTECTED_POLICY, type WebrtcPolicy } from './webrtc';
 import { isLudaxHost } from './ludax-format';
 import { isError, WHOAMI_HOST, type CheckError, type Identity } from './whoami';
 import { freshCheck } from './fresh-check';
@@ -424,6 +425,34 @@ export async function syncSpoof(): Promise<void> {
   const applied = await applySpoof(want);
   if (applied.tz === session.spoof.tz && applied.lang === session.spoof.lang) return;
   await writeSession({ spoof: applied });
+}
+
+/** Applies the automatic WebRTC protection for the current mode (see autoWebrtcAction). */
+export async function syncWebrtc(): Promise<void> {
+  const local = await readLocal();
+  const proxyOn = local.mode !== 'direct' && local.mode !== 'system';
+  const setting = chrome.privacy.network.webRTCIPHandlingPolicy;
+  let r: { value: unknown; levelOfControl: string };
+  try {
+    r = await setting.get({});
+  } catch {
+    return;
+  }
+  const policy = {
+    value: r.value as WebrtcPolicy,
+    controllable: r.levelOfControl === 'controllable_by_this_extension' || r.levelOfControl === 'controlled_by_this_extension',
+    ours: r.levelOfControl === 'controlled_by_this_extension',
+  };
+  const action = autoWebrtcAction(local.settings.webrtcAuto && proxyOn, policy, local.webrtcAutoApplied);
+  if (action === 'protect') {
+    await setting.set({ value: PROTECTED_POLICY as chrome.privacy.IPHandlingPolicy });
+    await writeLocal({ webrtcAutoApplied: true });
+  } else if (action === 'release') {
+    await setting.clear({});
+    await writeLocal({ webrtcAutoApplied: false });
+  } else if (local.webrtcAutoApplied && !policy.ours) {
+    await writeLocal({ webrtcAutoApplied: false });
+  }
 }
 
 /* ---------------------------------------------------------------- proxy logins */

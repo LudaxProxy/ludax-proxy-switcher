@@ -270,7 +270,34 @@ test('rotating proxy: every check opens a new connection, so “Check again” s
   expect(ips.every((ip: string) => /^5\.5\.5\.\d+$/.test(ip))).toBe(true);
 });
 
+async function webrtcPolicy() {
+  return page.evaluate(() => chrome.privacy.network.webRTCIPHandlingPolicy.get({})) as Promise<{ value: string; levelOfControl: string }>;
+}
+
+test('automatic WebRTC protection: on with a proxy, off again on Direct, never undoes a manual Protect', async () => {
+  await setLocal({ settings: { webrtcAuto: true } });
+  await msg({ type: 'setMode', mode: 'B' });
+  await expect.poll(async () => (await webrtcPolicy()).value).toBe('disable_non_proxied_udp');
+  expect((await webrtcPolicy()).levelOfControl).toBe('controlled_by_this_extension');
+
+  await msg({ type: 'setMode', mode: 'direct' });
+  await expect.poll(async () => (await webrtcPolicy()).levelOfControl).not.toBe('controlled_by_this_extension');
+
+  // Protection the user turned on by hand stays on Direct.
+  await page.evaluate(async () => {
+    await chrome.privacy.network.webRTCIPHandlingPolicy.set({ value: 'disable_non_proxied_udp' });
+    await chrome.storage.local.set({ webrtcAutoApplied: false });
+  });
+  await msg({ type: 'setMode', mode: 'B' });
+  await msg({ type: 'setMode', mode: 'direct' });
+  await page.waitForTimeout(500);
+  expect((await webrtcPolicy()).value).toBe('disable_non_proxied_udp');
+  await page.evaluate(() => chrome.privacy.network.webRTCIPHandlingPolicy.clear({}));
+});
+
 test('WebRTC Protect sets Chrome’s policy and Undo clears it', async () => {
+  await setLocal({ settings: { webrtcAuto: false } });
+  await msg({ type: 'setMode', mode: 'Rot' });
   const report = await context.newPage();
   await report.goto(`chrome-extension://${extId}/options.html#report`);
   const protect = report.getByRole('button', { name: 'Protect' });

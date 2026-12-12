@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkIdentity, isError, parseTrace, parseWhoami } from '../../src/lib/whoami';
 import { checkTz, countryZones, zoneCountries } from '../../src/lib/tz-check';
-import { classify, siteView, verdict } from '../../src/lib/webrtc';
+import { autoWebrtcAction, classify, siteView, verdict } from '../../src/lib/webrtc';
 import { parsePublicIp } from '../../src/lib/ip';
 
 // The live response shape recorded in Phase 0 (2026-12-02), with documentation values.
@@ -121,5 +121,27 @@ describe('webrtc verdict', () => {
   it('ip parsing', () => {
     expect(parsePublicIp('10.0.0.1')).toBeNull();
     expect(parsePublicIp('2001:4860:4860:0:0:0:0:8888')?.text).toBe('2001:4860:4860::8888');
+  });
+});
+
+describe('automatic WebRTC protection', () => {
+  const free = { value: 'default', controllable: true, ours: false } as const;
+  const ours = { value: 'disable_non_proxied_udp', controllable: true, ours: true } as const;
+  const other = { value: 'default', controllable: false, ours: false } as const;
+
+  it('protects while a proxy is on', () => {
+    expect(autoWebrtcAction(true, free, false)).toBe('protect');
+  });
+  it('does nothing when already protected', () => {
+    expect(autoWebrtcAction(true, ours, true)).toBe('none');
+    expect(autoWebrtcAction(true, ours, false)).toBe('none');
+  });
+  it('never touches a setting another extension controls', () => {
+    expect(autoWebrtcAction(true, other, false)).toBe('none');
+    expect(autoWebrtcAction(false, other, true)).toBe('none');
+  });
+  it('releases only the protection it turned on itself', () => {
+    expect(autoWebrtcAction(false, ours, true)).toBe('release');
+    expect(autoWebrtcAction(false, ours, false)).toBe('none');
   });
 });
