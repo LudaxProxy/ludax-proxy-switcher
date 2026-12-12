@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6 (beta)
+
+- **Automatic WebRTC protection** (Settings, on by default): while a proxy is on, Chrome sends WebRTC only through the proxy, and goes back to normal on Direct or System. A manual Protect stays until you press Undo, and a setting another extension controls is left alone.
+- New Chrome Web Store name: **LudaxProxy: Proxy Switcher & WebRTC Leak Protection**. The toolbar, popup and settings still say LudaxProxy Switcher.
+
 ## 0.1.5 (beta)
 
 - “Any country” is now **Worldwide**, with a globe icon, in the country pickers and profile names.
