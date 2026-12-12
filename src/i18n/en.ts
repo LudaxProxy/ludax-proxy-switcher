@@ -4,8 +4,10 @@
  * to English key by key. Placeholders: $1, $2 (positional, filled by t()).
  */
 export const en = {
-  extName: 'LudaxProxy Switcher',
-  extDescription: 'Free, open-source proxy switcher with a built-in leak and identity check. Works with any HTTP, HTTPS or SOCKS proxy.',
+  extName: 'LudaxProxy: Proxy Switcher & WebRTC Leak Protection',
+  extDescription: 'Works with any proxy. One-click switching, WebRTC leak protection, time zone and language that match the proxy, and a leak test.',
+  /** The short product name, for the toolbar tooltip and the extension's own pages (extName is the store title). */
+  appName: 'LudaxProxy Switcher',
   cmdToggle: 'Turn the proxy on or off',
   cmdNext: 'Switch to the next profile',
 

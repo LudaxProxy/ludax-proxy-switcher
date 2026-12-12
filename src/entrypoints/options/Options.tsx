@@ -43,16 +43,16 @@ export function Options() {
 
   useEffect(() => {
     const label = PAGES.find(([id]) => id === page)?.[1];
-    document.title = `${label ? t(label) : ''} – ${t('extName')}`;
+    document.title = `${label ? t(label) : ''} – ${t('appName')}`;
   }, [page]);
 
   return (
     <div className="shell">
-      <nav className="side" aria-label={t('extName')}>
+      <nav className="side" aria-label={t('appName')}>
         <div className="brand">
           <img src={logo} alt="" />
           <div>
-            <b>{t('extName')}</b>
+            <b>{t('appName')}</b>
             <span>v{chrome.runtime.getManifest().version}</span>
           </div>
         </div>

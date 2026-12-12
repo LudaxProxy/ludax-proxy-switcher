@@ -92,7 +92,7 @@ export function Popup() {
     <main className="pop">
       <header className="pop-head">
         <img src={logo} alt="" />
-        <span className="title grow">{t('extName')}</span>
+        <span className="title grow">{t('appName')}</span>
         <button type="button" className="btn icon ghost" title={t('popupOptions')} aria-label={t('popupOptions')} onClick={() => openOptions()}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
             <circle cx="12" cy="12" r="3" />

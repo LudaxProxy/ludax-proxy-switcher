@@ -376,7 +376,7 @@ export async function updateBadge() {
   }
   const name =
     local.mode === 'direct' ? t('modeDirect') : local.mode === 'system' ? t('modeSystem') : profile?.name ?? '';
-  await chrome.action.setTitle({ title: `${t('extName')}: ${name}` });
+  await chrome.action.setTitle({ title: `${t('appName')}: ${name}` });
 }
 
 /* ---------------------------------------------------------------- sync */

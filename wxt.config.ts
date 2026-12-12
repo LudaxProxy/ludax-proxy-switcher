@@ -26,7 +26,7 @@ export default defineConfig({
       'activeTab',
     ],
     host_permissions: ['<all_urls>'],
-    action: { default_title: '__MSG_extName__' },
+    action: { default_title: '__MSG_appName__' },
     commands: {
       'toggle-proxy': {
         suggested_key: { default: 'Alt+Shift+P' },

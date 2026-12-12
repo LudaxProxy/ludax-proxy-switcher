@@ -77,7 +77,7 @@ export function AboutPage() {
         <div className="row">
           <img src={logo} alt="" width={48} height={48} />
           <div>
-            <h2>{t('extName')}</h2>
+            <h2>{t('appName')}</h2>
             <p className="muted">{t('aboutVersion', chrome.runtime.getManifest().version)}</p>
           </div>
         </div>
