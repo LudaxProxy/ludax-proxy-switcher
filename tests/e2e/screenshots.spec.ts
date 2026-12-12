@@ -86,7 +86,8 @@ test('screenshots', async () => {
   await page.evaluate(() => chrome.runtime.sendMessage({ type: 'check' }));
 
   for (const theme of ['dark', 'light'] as const) {
-    await page.evaluate((t) => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...(settings ?? {}), theme: t } })), theme);
+    // The popup shots show the manual Protect flow, so automatic protection is off for them.
+    await page.evaluate((t) => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...(settings ?? {}), theme: t, webrtcAuto: false } })), theme);
     const popup = await context.newPage();
     await popup.setViewportSize({ width: 360, height: 600 });
     await popup.goto(`chrome-extension://${id}/popup.html`);
@@ -106,6 +107,8 @@ test('screenshots', async () => {
     await popup.getByRole('button', { name: 'Undo', exact: true }).click();
     await popup.waitForTimeout(500);
     await popup.close();
+    // Back to the default for the options pages (Settings shows the switch on).
+    await page.evaluate(() => chrome.storage.local.get('settings').then(({ settings }) => chrome.storage.local.set({ settings: { ...(settings ?? {}), webrtcAuto: true } })));
     const opt = await context.newPage();
     await opt.setViewportSize({ width: 1280, height: 800 });
     for (const hash of ['profiles/us', 'report', 'profiles/auto', 'settings', 'tester']) {
