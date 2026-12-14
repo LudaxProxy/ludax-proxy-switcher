@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7 (beta)
+
+- **Fixed: the popup showed a WebRTC leak** although the automatic protection was on. It read Chrome's WebRTC setting only when it opened, so after a switch to a proxy it still showed "Leak … Protect". The popup and the identity report now follow the setting live, and the protection is turned on before the proxy itself.
+- LudaxProxy Premium profiles: **pick the network (ISP / ASN)** within the country, beside country, state and city. Search by ISP name or AS number.
+
 ## 0.1.6 (beta)
 
 - **Automatic WebRTC protection** (Settings, on by default): while a proxy is on, Chrome sends WebRTC only through the proxy, and goes back to normal on Direct or System. A manual Protect stays until you press Undo, and a setting another extension controls is left alone.
