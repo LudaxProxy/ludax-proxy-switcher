@@ -30,7 +30,7 @@ import { send } from '../../ui/hooks';
 import { countryName, CopyButton } from '../../ui/diagnostics';
 import { Combo, Segmented } from '../../ui/combo';
 import { ludaxName } from '../../ui/ludax-name';
-import { useCountryOptions, useGeo } from '../../ui/geo-hooks';
+import { useAsnOptions, useAsns, useCountryOptions, useGeo } from '../../ui/geo-hooks';
 import { citiesOf, loadGeo, statesOf } from '../../lib/geo';
 
 type Kind = 'server' | 'ludax' | 'pac' | 'switch';
@@ -379,12 +379,14 @@ function LudaxFields({
     () => [{ value: '', label: t('ludaxAnyCity') }, ...citiesOf(geo, ludax.country, ludax.state).map(([value, label]) => ({ value, label }))],
     [geo, ludax.country, ludax.state],
   );
+  const asnList = useAsns(pool);
+  const asns = useAsnOptions(asnList, ludax.country, ludax.asn);
 
   /** Switching pool: the port follows, and a location the new pool lacks is cleared. */
   const switchPool = (product: 'residential' | 'premium') => {
     if (product === pool) return;
     patch({
-      ludax: { ...ludax, product, device: product === 'premium' ? ludax.device : undefined },
+      ludax: { ...ludax, product, device: product === 'premium' ? ludax.device : undefined, asn: product === 'premium' ? ludax.asn : undefined },
       port: LUDAX_GATEWAY.ports[product],
       name: /^(Ludax|LudaxProxy)\b/.test(draft.name) ? ludaxName(product, ludax.country) : draft.name,
     });
@@ -394,12 +396,15 @@ function LudaxFields({
       const state = country && g[cc]!.s.some(([c]) => c === ludax.state) ? ludax.state : '';
       const city = state && (g[cc]!.c[state] ?? []).some(([c]) => c === ludax.city) ? ludax.city : '';
       if (country !== ludax.country || state !== ludax.state || city !== ludax.city)
-        patch({ ludax: { ...ludax, product, country, state, city, device: product === 'premium' ? ludax.device : undefined }, port: LUDAX_GATEWAY.ports[product] });
+        patch({
+          ludax: { ...ludax, product, country, state, city, device: product === 'premium' ? ludax.device : undefined, asn: product === 'premium' && country ? ludax.asn : undefined },
+          port: LUDAX_GATEWAY.ports[product],
+        });
     });
   };
   const setCountry = (country: string) =>
     patch({
-      ludax: { ...ludax, country, state: '', city: '' },
+      ludax: { ...ludax, country, state: '', city: '', asn: undefined },
       name: /^(Ludax|LudaxProxy)\b/.test(draft.name) ? ludaxName(pool, country) : draft.name,
     });
 
@@ -525,6 +530,26 @@ function LudaxFields({
             />
           </div>
         </div>
+        {pool === 'premium' ? (
+          <div className="grid3">
+            <div className="field">
+              <span>{t('ludaxAsn')}</span>
+              <Combo
+                label={t('ludaxAsn')}
+                options={asns}
+                value={ludax.asn ?? ''}
+                onChange={(asn) => setLudax({ asn: asn || undefined })}
+                disabled={!ludax.country || asns.length < 2}
+                placeholder={!ludax.country ? t('ludaxAsnPickCountry') : asnList && asns.length < 2 ? t('ludaxNoAsns') : asnList ? t('ludaxAnyAsn') : t('loading')}
+                searchPlaceholder={t('ludaxSearchAsn')}
+                emptyText={t('ludaxNoMatch')}
+              />
+              {ludax.country && asns.length > 1 ? (
+                <span className="hint">{t('ludaxAsnCount', String(asns.length - 1), countries.find((c) => c.value === ludax.country)?.label ?? ludax.country.toUpperCase())}</span>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
         {pool === 'premium' ? (
           <div className="field">
             <span>{t('ludaxDevice')}</span>

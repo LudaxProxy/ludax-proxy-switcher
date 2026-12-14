@@ -2,7 +2,8 @@
  * Builds a Ludax login locally from the credentials the user copies from their own Ludax
  * dashboard. Nothing is fetched: the format mirrors the documented one (the Ludax
  * dashboard's Generate tool): user `<resi|premium>-<USER>`, password
- * `<PASS>[-session-<id>-time-<min>][-country-<cc>[-state-<s>][-city-<c>]]`.
+ * `<PASS>[-session-<id>-time-<min>][-country-<cc>[-state-<s>][-city-<c>]][-asn-<n>][-os-<device>]`
+ * (ASN and device: Premium only).
  */
 import type { LudaxMeta } from './model';
 
@@ -96,6 +97,7 @@ export function ludaxLogin(input: LudaxInput): LudaxLogin {
     if (state) password += `-state-${state}`;
     if (city && (input.product !== 'premium' || state)) password += `-city-${city}`;
   }
+  if (input.product === 'premium' && input.asn && /^[1-9][0-9]{0,9}$/.test(input.asn)) password += `-asn-${input.asn}`;
   if (input.product === 'premium' && input.device && PREMIUM_DEVICES.includes(input.device)) password += `-os-${input.device}`;
   return { username, password };
 }

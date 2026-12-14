@@ -24,3 +24,16 @@ export function statesOf(geo: Geo | null, cc: string): Pair[] {
 export function citiesOf(geo: Geo | null, cc: string, state: string): Pair[] {
   return geo?.[cc.toUpperCase()]?.c[state] ?? [];
 }
+
+/** Premium's networks (ISPs) per country, `[asn, name]` sorted by name (src/data/asn-premium.json). */
+export type AsnList = Record<string, [asn: number, name: string][]>;
+let asnCache: Promise<AsnList> | undefined;
+
+export function loadAsns(): Promise<AsnList> {
+  asnCache ??= import('../data/asn-premium.json').then((m) => (m.default ?? m) as unknown as AsnList);
+  return asnCache;
+}
+
+export function asnsOf(list: AsnList | null, cc: string): [number, string][] {
+  return list?.[cc.toUpperCase()] ?? [];
+}

@@ -30,6 +30,8 @@ export const LudaxMeta = z.object({
   protocol: z.enum(['http', 'socks5']).optional(),
   /** Premium pool only: the device the IP comes from (windows, android, ios, macos). */
   device: z.string().max(16).optional(),
+  /** Premium pool only: the network (ISP) by its AS number, within the country (`-asn-`). */
+  asn: z.string().regex(/^([1-9][0-9]{0,9})?$/).optional(),
 });
 export type LudaxMeta = z.infer<typeof LudaxMeta>;
 

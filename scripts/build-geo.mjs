@@ -4,6 +4,8 @@
  * (read only; nothing there is changed). Run by hand when the pools change:
  *   LUDAX_REPO=../LudaxProxy node scripts/build-geo.mjs
  * Shape: { CC: { n: name, s: [[stateCode, name], ...], c: { stateCode: [[cityCode, name], ...] } } }
+ * Also src/data/asn-premium.json, the networks (ISPs) the Premium pool can target per country:
+ * { CC: [[asn, name], ...] }, sorted by name. Kept apart: it is large and only Premium needs it.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -33,6 +35,17 @@ for (const [cc, v] of Object.entries(premiumSrc)) {
   premium[cc] = { n: v.name, s: clean(pairs(v.states)), c };
 }
 
+const asns = {};
+for (const [cc, v] of Object.entries(premiumSrc)) {
+  if (!/^[A-Z]{2}$/.test(cc)) continue;
+  const list = (v.asns ?? [])
+    .filter((a) => Number.isInteger(a.asn) && a.asn > 0 && a.asn < 2 ** 32)
+    .map((a) => [a.asn, typeof a.name === 'string' ? a.name.trim().slice(0, 120) : ''])
+    .sort((a, b) => (a[1] || '~').localeCompare(b[1] || '~') || a[0] - b[0]);
+  if (list.length) asns[cc] = list;
+}
+
 writeFileSync('src/data/geo-normal.json', JSON.stringify(normal));
 writeFileSync('src/data/geo-premium.json', JSON.stringify(premium));
-console.log('normal', Object.keys(normal).length, 'premium', Object.keys(premium).length);
+writeFileSync('src/data/asn-premium.json', JSON.stringify(asns));
+console.log('normal', Object.keys(normal).length, 'premium', Object.keys(premium).length, 'asn countries', Object.keys(asns).length);

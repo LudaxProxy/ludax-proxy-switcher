@@ -22,7 +22,7 @@ export function openOptions(hash = '') {
 }
 
 /**
- * Moves a LudaxProxy profile to another country (state and city cleared) with a fresh
+ * Moves a LudaxProxy profile to another country (state, city and network cleared) with a fresh
  * session, so the next connection gets an IP there. The worker then refreshes Chrome's
  * saved login for the gateway and re-checks.
  */
@@ -31,7 +31,7 @@ export async function ludaxSetCountry(profileId: string, country: string, rename
   const p = local.profiles.find((x) => x.id === profileId) as ServerProfile | undefined;
   const secret = local.secrets[profileId];
   if (!p?.ludax || !secret?.baseUser || !secret.basePassword) return false;
-  const ludax = { ...p.ludax, country, state: '', city: '', session: newSession() };
+  const ludax = { ...p.ludax, country, state: '', city: '', asn: undefined, session: newSession() };
   const login = ludaxLogin({ ...ludax, baseUser: secret.baseUser, basePassword: secret.basePassword });
   const next = { ...p, ludax };
   if (rename) next.name = rename(next);

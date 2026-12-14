@@ -21,7 +21,15 @@ export function filterOptions(options: ComboOption[], query: string): ComboOptio
   for (const o of options) {
     const label = fold(o.label);
     const value = o.value.toLowerCase();
-    const score = label.startsWith(q) || value === q ? 0 : label.split(/[\s,()·/-]+/).some((w) => w.startsWith(q)) ? 1 : label.includes(q) || value.includes(q) ? 2 : -1;
+    const hint = o.hint ? fold(o.hint) : '';
+    const score =
+      label.startsWith(q) || value === q || hint === q
+        ? 0
+        : label.split(/[\s,()·/-]+/).some((w) => w.startsWith(q)) || hint.startsWith(q)
+          ? 1
+          : label.includes(q) || value.includes(q)
+            ? 2
+            : -1;
     if (score >= 0) scored.push([score, o]);
   }
   return scored.sort((a, b) => a[0] - b[0]).map(([, o]) => o);

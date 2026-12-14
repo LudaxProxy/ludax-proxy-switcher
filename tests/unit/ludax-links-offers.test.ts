@@ -58,6 +58,12 @@ describe('ludax format (mirrors the dashboard Generate tool)', () => {
     expect(ludaxLogin(prem).password).toBe('0123456789abcdef-country-us-state-california-os-ios');
     expect(ludaxLogin({ ...prem, product: 'residential' }).password).not.toContain('-os-');
   });
+  it('premium network (ASN) goes after the city and before the device, as the gateway reads it', () => {
+    const prem = { ...base, product: 'premium' as const, country: 'us', state: 'illinois', city: 'chicago', asn: '7922', device: 'android' };
+    expect(ludaxLogin(prem).password).toBe('0123456789abcdef-country-us-state-illinois-city-chicago-asn-7922-os-android');
+    expect(ludaxLogin({ ...prem, product: 'residential' }).password).not.toContain('-asn-');
+    expect(ludaxLogin({ ...prem, asn: 'AS7922' }).password).not.toContain('-asn-');
+  });
   it('snippets hide the password unless revealed', () => {
     const s = snippets({ username: 'resi-x', password: 'secret' }, { host: 'gw.ludaxproxy.com', port: 7777 });
     expect(s.curl).not.toContain('secret');

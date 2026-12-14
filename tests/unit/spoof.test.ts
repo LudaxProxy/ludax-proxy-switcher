@@ -102,4 +102,14 @@ describe('picker search', () => {
     expect(filterOptions(opts, 'states')[0]!.value).toBe('us');
     expect(filterOptions(opts, 'cote')[0]!.value).toBe('ci');
   });
+  it('finds a network by ISP name, AS number or “AS” number', () => {
+    const nets = [
+      { value: '7922', label: 'Comcast Cable Communications', hint: 'AS7922' },
+      { value: '701', label: 'Verizon Business', hint: 'AS701' },
+    ];
+    expect(filterOptions(nets, 'comcast')[0]!.value).toBe('7922');
+    expect(filterOptions(nets, '701')[0]!.value).toBe('701');
+    expect(filterOptions(nets, 'as7922')[0]!.value).toBe('7922');
+    expect(filterOptions(nets, 'AS70').map((o) => o.value)).toEqual(['701']);
+  });
 });
