@@ -54,7 +54,7 @@ export default defineBackground(() => {
     await syncWebrtc();
   });
 
-  chrome.runtime.onStartup.addListener(() => void reconcile().then(syncSpoof).then(syncWebrtc));
+  chrome.runtime.onStartup.addListener(() => void syncWebrtc().catch(() => undefined).then(reconcile).then(syncSpoof));
 
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'local' && ('profiles' in changes || 'mode' in changes || 'settings' in changes || 'secrets' in changes)) {
@@ -62,9 +62,10 @@ export default defineBackground(() => {
           changes.secrets!.oldValue as Record<string, Credential> | undefined,
           changes.secrets!.newValue as Record<string, Credential> | undefined,
         );
+      // WebRTC first, so pages that load right after the switch are already protected.
+      if ('mode' in changes || 'settings' in changes) await syncWebrtc().catch(() => undefined);
       await reconcile();
       void syncSpoof();
-      if ('mode' in changes || 'settings' in changes) void syncWebrtc();
       if ('profiles' in changes || 'settings' in changes) void loadCache().then((c) => syncProfiles(c.local));
       if ('profiles' in changes || 'secrets' in changes) void refreshIdentity();
     }

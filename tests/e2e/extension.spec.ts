@@ -295,6 +295,22 @@ test('automatic WebRTC protection: on with a proxy, off again on Direct, never u
   await page.evaluate(() => chrome.privacy.network.webRTCIPHandlingPolicy.clear({}));
 });
 
+test('automatic WebRTC protection: the open popup shows it protected, never a leak, after switching to a proxy', async () => {
+  await setLocal({ settings: { webrtcAuto: true } });
+  await msg({ type: 'setMode', mode: 'direct' });
+  await page.evaluate(() => chrome.privacy.network.webRTCIPHandlingPolicy.clear({}));
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extId}/popup.html`);
+  await expect(popup.getByRole('radio', { name: /Direct/ })).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 });
+  await popup.getByRole('radio', { name: /^Rot/ }).click();
+  await expect(popup.getByText('Protection on', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(popup.getByRole('button', { name: 'Protect' })).toHaveCount(0);
+  await popup.getByRole('radio', { name: /Direct/ }).click();
+  await expect.poll(async () => (await webrtcPolicy()).levelOfControl).not.toBe('controlled_by_this_extension');
+  await expect(popup.getByText('Protection on', { exact: true })).toHaveCount(0);
+  await popup.close();
+});
+
 test('WebRTC Protect sets Chrome’s policy and Undo clears it', async () => {
   await setLocal({ settings: { webrtcAuto: false } });
   await msg({ type: 'setMode', mode: 'Rot' });

@@ -85,8 +85,14 @@ export function useWebrtcPolicy() {
       setPolicy({ value: null, controllable: false, ours: false });
     }
   }, []);
+  // The worker turns protection on and off as the proxy changes (webrtcAuto), so follow
+  // Chrome's setting live: a value read once when the page opened goes stale on the next switch.
   useEffect(() => {
     void load();
+    const event = chrome.privacy.network.webRTCIPHandlingPolicy.onChange;
+    const onChange = () => void load();
+    event.addListener(onChange);
+    return () => event.removeListener(onChange);
   }, [load]);
   const protect = async () => {
     await chrome.privacy.network.webRTCIPHandlingPolicy.set({ value: PROTECTED_POLICY as chrome.privacy.IPHandlingPolicy });
