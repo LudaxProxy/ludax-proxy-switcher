@@ -10,6 +10,7 @@
  */
 import { HOLD, routeFor, type Route, type Routing } from './pac';
 import type { Credential, ServerProfile } from './model';
+import { ludaxSocksPort } from './ludax-format';
 
 /** Firefox's proxy.ProxyInfo (only the fields used here). */
 export type ProxyInfo = {
@@ -56,18 +57,21 @@ const HELD: ProxyInfo = { type: 'http', host: holdHost, port: Number(holdPort) }
 
 export function proxyInfo(server: ServerProfile, secrets: Record<string, Credential>): ProxyInfo {
   const host = server.host.replace(/^\[|\]$/g, '');
+  const login = secrets[server.id];
+  // The Ludax gateway over SOCKS5, so a changed login applies at once (see ludaxSocksPort).
+  const socksPort = login ? ludaxSocksPort(server) : null;
+  if (socksPort !== null)
+    return { type: 'socks', host, port: socksPort, proxyDNS: true, username: login!.username, password: login!.password };
   const type = ({ http: 'http', https: 'https', socks4: 'socks4', socks5: 'socks' } as const)[server.scheme];
   const info: ProxyInfo = { type, host, port: server.port };
   if (server.scheme === 'socks5' || server.scheme === 'socks4') info.proxyDNS = true; // as Chrome: names resolve at the proxy
-  const login = secrets[server.id];
   if (!login) return info;
-  // Firefox logs in to SOCKS5 itself. For HTTP(S) proxies the login is sent up front: Firefox
-  // would otherwise keep reusing a login it saved earlier (a changed Ludax country or session
-  // would not apply). onAuthRequired still answers if the proxy asks.
+  // Firefox logs in to SOCKS5 itself, and sends an HTTPS proxy's login up front. Firefox refuses
+  // the header for plain HTTP proxies (the request fails): their logins go through onAuthRequired.
   if (server.scheme === 'socks5') {
     info.username = login.username;
     info.password = login.password;
-  } else if (server.scheme === 'http' || server.scheme === 'https') {
+  } else if (server.scheme === 'https') {
     info.proxyAuthorizationHeader = basicAuth(login);
   }
   return info;
@@ -97,7 +101,16 @@ function isOwn(d: RequestDetails): boolean {
  * engine) and, if chosen, private windows.
  */
 export async function onFirefoxRequest(d: RequestDetails): Promise<ProxyInfo | undefined> {
-  if (!current) await ready;
+  // A listener that throws makes Firefox connect directly, so any failure holds the request.
+  try {
+    if (!current) await ready;
+    return route(d);
+  } catch {
+    return HELD;
+  }
+}
+
+function route(d: RequestDetails): ProxyInfo | undefined {
   const { routing, incognitoDefault, secrets } = current!;
   if (d.incognito && incognitoDefault) return undefined;
   if (routing.kind === 'direct') return DIRECT;

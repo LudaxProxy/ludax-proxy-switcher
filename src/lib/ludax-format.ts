@@ -108,6 +108,18 @@ export function isLudaxHost(host: string): boolean {
   return h === 'ludaxproxy.com' || h.endsWith('.ludaxproxy.com');
 }
 
+/**
+ * Firefox only: the gateway's SOCKS5 port for a Ludax HTTP profile on a default port, else null.
+ * Firefox keeps an HTTP proxy's login until it restarts, but sends a SOCKS5 login with every
+ * connection, so over SOCKS5 a new country or session applies at once.
+ */
+export function ludaxSocksPort(p: { scheme: string; host: string; port: number }): number | null {
+  if (p.scheme !== 'http' || !isLudaxHost(p.host)) return null;
+  if (p.port === LUDAX_GATEWAY.ports.residential) return LUDAX_GATEWAY.socksPorts.residential;
+  if (p.port === LUDAX_GATEWAY.ports.premium) return LUDAX_GATEWAY.socksPorts.premium;
+  return null;
+}
+
 /** "Use in code" snippets. The password is shown as a placeholder unless `reveal`. */
 export function snippets(
   login: LudaxLogin,

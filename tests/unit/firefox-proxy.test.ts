@@ -22,9 +22,10 @@ describe('proxyInfo', () => {
     expect(proxyInfo(server({ scheme: 'socks4' }), {})).toMatchObject({ type: 'socks4', proxyDNS: true });
     expect(proxyInfo(server({ scheme: 'socks5', host: '[2001:db8::1]' }), {})).toMatchObject({ type: 'socks', host: '2001:db8::1', proxyDNS: true });
   });
-  it('sends HTTP logins up front and SOCKS5 logins in the proxy info', () => {
+  it('sends HTTPS proxy logins up front, SOCKS5 logins in the proxy info, HTTP ones on request', () => {
     const login = { p1: { username: 'user-country-de', password: 'pä:ss' } };
-    expect(proxyInfo(server(), login).proxyAuthorizationHeader).toBe(basicAuth(login.p1));
+    expect(proxyInfo(server({ scheme: 'https' }), login).proxyAuthorizationHeader).toBe(basicAuth(login.p1));
+    expect(proxyInfo(server(), login).proxyAuthorizationHeader).toBeUndefined();
     expect(proxyInfo(server({ scheme: 'socks5' }), login)).toMatchObject({ username: 'user-country-de', password: 'pä:ss' });
     expect(proxyInfo(server({ scheme: 'socks4' }), login).username).toBeUndefined();
   });
@@ -34,6 +35,21 @@ describe('proxyInfo', () => {
   it('held requests go to a closed local port, never direct', () => {
     expect(infoFor({ kind: 'hold' }, {})).toEqual({ type: 'http', host: '127.0.0.1', port: 9 });
     expect(infoFor({ kind: 'direct' }, {})).toEqual({ type: 'direct' });
+  });
+});
+
+describe('LudaxProxy gateway on Firefox', () => {
+  const login = { p1: { username: 'resi-abc', password: 'pw-country-de' } };
+  it('a Ludax HTTP profile on a default port goes over SOCKS5 with its login', () => {
+    expect(proxyInfo(server({ host: 'gw.ludaxproxy.com', port: 7777 }), login)).toEqual({
+      type: 'socks', host: 'gw.ludaxproxy.com', port: 7575, proxyDNS: true, username: 'resi-abc', password: 'pw-country-de',
+    });
+    expect(proxyInfo(server({ host: 'gw.ludaxproxy.com', port: 8080 }), login).port).toBe(1080);
+  });
+  it('custom ports, other hosts and profiles without a login stay as they are', () => {
+    expect(proxyInfo(server({ host: 'gw.ludaxproxy.com', port: 9999 }), login)).toMatchObject({ type: 'http', port: 9999 });
+    expect(proxyInfo(server({ host: 'proxy.example', port: 7777 }), login)).toMatchObject({ type: 'http', port: 7777 });
+    expect(proxyInfo(server({ host: 'gw.ludaxproxy.com', port: 7777 }), {})).toMatchObject({ type: 'http', port: 7777 });
   });
 });
 

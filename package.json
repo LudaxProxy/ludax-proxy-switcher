@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
+    "test:firefox": "npm run build:firefox && node tests/e2e-firefox/smoke.mts",
     "verify": "npm run typecheck && npm run test && npm run build && npm run build:firefox",
     "assets": "node scripts/build-assets.mjs",
     "geo": "node scripts/build-geo.mjs"
