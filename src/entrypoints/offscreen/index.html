@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!-- Chrome only: Firefox has no offscreen documents (see lib/fresh-check.ts). -->
+    <meta name="manifest.exclude" content="['firefox']" />
     <title>Connection check</title>
   </head>
   <body>

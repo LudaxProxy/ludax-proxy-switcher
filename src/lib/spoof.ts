@@ -13,6 +13,13 @@ import type { Settings } from './model';
 export const SCRIPT_ID = 'lps-spoof';
 const RULE_ID = 1;
 
+/** Every request type the browser knows (Firefox has no enum objects and fewer types). */
+function allResourceTypes(): chrome.declarativeNetRequest.ResourceType[] {
+  const fromEnum = chrome.declarativeNetRequest.ResourceType;
+  if (fromEnum) return Object.values(fromEnum);
+  return ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'] as chrome.declarativeNetRequest.ResourceType[];
+}
+
 export type Spoof = { tz: string | null; lang: string | null };
 
 /** The main zone of countries that span several (the IANA table lists them in no useful order). */
@@ -119,11 +126,11 @@ export async function applySpoof(want: Spoof): Promise<Spoof> {
               id: RULE_ID,
               priority: 1,
               action: {
-                type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
-                requestHeaders: [{ header: 'accept-language', operation: chrome.declarativeNetRequest.HeaderOperation.SET, value: acceptLanguage(want.lang) }],
+                type: 'modifyHeaders' as chrome.declarativeNetRequest.RuleActionType,
+                requestHeaders: [{ header: 'accept-language', operation: 'set' as chrome.declarativeNetRequest.HeaderOperation, value: acceptLanguage(want.lang) }],
               },
               // Every request type: without a list, Chrome leaves out page loads (main_frame).
-              condition: { resourceTypes: Object.values(chrome.declarativeNetRequest.ResourceType) },
+              condition: { resourceTypes: allResourceTypes() },
             },
           ]
         : [],

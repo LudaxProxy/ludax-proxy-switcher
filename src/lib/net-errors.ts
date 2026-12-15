@@ -18,6 +18,7 @@ export function netCause(code: string): NetCause {
 
 export function explainNetError(code: string): string {
   const c = code.replace(/^net::/, '');
+  if (c === 'FIREFOX_PAC_NEEDS_PRIVATE_WINDOWS') return t('netFirefoxPac');
   switch (netCause(c)) {
     case 'unreachable':
       return t('netUnreachable', c);

@@ -10,7 +10,8 @@
  *  - Nothing ever falls back to a direct connection on its own.
  */
 import { AttemptTracker, decideAuth } from './auth';
-import { buildConfig, serversInUse, type ChromeProxyConfig } from './pac';
+import { buildConfig, buildRouting, serversInUse, type ChromeProxyConfig } from './pac';
+import { chromeCode, setFirefoxRouting } from './firefox-proxy';
 import { newId, serverKey, supportsAuth, type Credential, type Profile, type ServerProfile } from './model';
 import { applySpoof, desiredSpoof } from './spoof';
 import { autoWebrtcAction, PROTECTED_POLICY, type WebrtcPolicy } from './webrtc';
@@ -36,6 +37,9 @@ export const RESTORE_ALARM = 'restore-after-test';
 const TEST_TTL_MS = 30_000;
 const NOTIFY_EVERY_MS = 10 * 60_000;
 const PROXY_ERROR = /ERR_(PROXY|TUNNEL|SOCKS|MANDATORY_PROXY|HTTPS_PROXY)/;
+/** Health error for a PAC-file profile that Firefox did not let the extension apply. */
+export const FIREFOX_PAC_BLOCKED = 'FIREFOX_PAC_NEEDS_PRIVATE_WINDOWS';
+const IS_FIREFOX = import.meta.env.FIREFOX;
 
 /* ---------------------------------------------------------------- caching */
 
@@ -83,6 +87,7 @@ async function doReconcile(): Promise<void> {
     await writeLocal({ test: null });
     local.test = null;
   }
+  if (IS_FIREFOX) return reconcileFirefox(local);
   const value = desiredConfig(local);
   const current = await chrome.proxy.settings.get({ incognito: false });
   if (current.levelOfControl === 'controlled_by_other_extensions' || current.levelOfControl === 'not_controllable') {
@@ -94,6 +99,46 @@ async function doReconcile(): Promise<void> {
   await applyIncognito(local, value);
   const session = await readSession();
   if (session.health.status === 'conflict') await setHealth({ status: 'ok' });
+  await updateBadge();
+}
+
+/**
+ * Firefox: requests are routed by the proxy.onRequest listener (firefox-proxy.ts). A PAC file at
+ * a URL can only be applied through Firefox's own connection settings, which an extension may
+ * change only when it is allowed in private windows.
+ */
+async function reconcileFirefox(local: LocalState): Promise<void> {
+  const now = Date.now();
+  const test = local.test && local.test.expiresAt > now ? local.test : null;
+  const routing = buildRouting({
+    mode: local.mode,
+    profiles: local.profiles,
+    overlay: test ? { host: WHOAMI_HOST, via: test.server } : null,
+  });
+  const { testSecrets } = await readSession();
+  setFirefoxRouting({
+    routing,
+    incognitoDefault: local.settings.incognito !== 'same',
+    secrets: { ...local.secrets, ...testSecrets },
+  });
+  const settings = chrome.proxy.settings as unknown as {
+    set(d: { value: unknown }): Promise<void>;
+    clear(d: object): Promise<void>;
+  };
+  let pacBlocked = false;
+  if (routing.kind === 'pac_url') {
+    try {
+      await settings.set({ value: { proxyType: 'autoConfig', autoConfigUrl: routing.url } });
+    } catch {
+      pacBlocked = true;
+    }
+  } else {
+    await settings.clear({}).catch(() => undefined);
+  }
+  const session = await readSession();
+  if (pacBlocked) await setHealth({ status: 'down', error: FIREFOX_PAC_BLOCKED, at: Date.now() });
+  else if (session.health.status === 'conflict' || (session.health.status === 'down' && session.health.error === FIREFOX_PAC_BLOCKED))
+    await setHealth({ status: 'ok' });
   await updateBadge();
 }
 
@@ -155,8 +200,10 @@ let checkingMode: string | null = null;
  */
 let ownCheck: { error: string | null; authRefused: string | null } = { error: null, authRefused: null };
 
-function isOwnRequest(d: { initiator?: string; tabId: number }): boolean {
-  return d.tabId === -1 && d.initiator === `chrome-extension://${chrome.runtime.id}`;
+function isOwnRequest(d: { initiator?: string; originUrl?: string; tabId: number }): boolean {
+  if (d.tabId !== -1) return false;
+  if (IS_FIREFOX) return (d.originUrl ?? '').startsWith(chrome.runtime.getURL('/'));
+  return d.initiator === `chrome-extension://${chrome.runtime.id}`;
 }
 
 async function withCause(result: Identity | CheckError): Promise<Identity | CheckError> {
@@ -297,9 +344,9 @@ export async function setHealth(health: Health) {
       iconUrl: chrome.runtime.getURL('/icon/128.png'),
       title: t('healthNotified'),
       message: `${message} ${t('healthNeverDirect')}`,
-      buttons: [{ title: t('healthSwitchDirect') }, { title: t('healthRetry') }],
-      priority: 1,
-    });
+      // Firefox notifications have no buttons (and refuse the option).
+      ...(IS_FIREFOX ? {} : { buttons: [{ title: t('healthSwitchDirect') }, { title: t('healthRetry') }], priority: 1 }),
+    } as chrome.notifications.NotificationCreateOptions);
   } catch {
     /* notifications unavailable */
   }
@@ -310,7 +357,7 @@ export async function onRequestError(details: chrome.webRequest.OnErrorOccurredD
   // failed at the proxy, the login was refused.
   const answeredFor = attempts.server(details.requestId);
   attempts.clear(details.requestId);
-  const error = details.error.replace(/^net::/, '');
+  const error = chromeCode(details.error);
   // The extension's own checks: only record the cause; the check result decides about health.
   if (isOwnRequest(details)) {
     if (PROXY_ERROR.test(error)) ownCheck.error = error;
@@ -477,7 +524,8 @@ export async function forgetChangedLogins(before: Record<string, Credential> | u
     const host = p.host.includes(':') && !p.host.startsWith('[') ? `[${p.host}]` : p.host;
     origins.add(`${p.scheme}://${host}:${p.port}`);
   }
-  if (!origins.size || !chrome.browsingData) return;
+  // Firefox: the login is sent with every request (firefox-proxy.ts), so a saved one never applies.
+  if (IS_FIREFOX || !origins.size || !chrome.browsingData) return;
   try {
     await chrome.browsingData.remove({ origins: [...origins] as [string, ...string[]] }, { cookies: true });
   } catch {

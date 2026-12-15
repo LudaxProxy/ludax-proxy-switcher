@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildConfig, DEFAULT_BYPASS, HOLD, proxyToken, ruleError, serversInUse, wildcardSource } from '../../src/lib/pac';
+import { buildConfig, buildRouting, DEFAULT_BYPASS, HOLD, proxyToken, routeFor, ruleError, serversInUse, wildcardSource, type Route } from '../../src/lib/pac';
 import type { Profile, ServerProfile, SwitchProfile } from '../../src/lib/model';
 
 const server = (over: Partial<ServerProfile> = {}): ServerProfile => ({
@@ -146,5 +146,46 @@ describe('ruleError', () => {
     expect(ruleError({ type: 'regex', pattern: '([' })).toBe('regex');
     expect(ruleError({ type: 'wildcard', pattern: ' ' })).toBe('empty');
     expect(ruleError({ type: 'wildcard', pattern: 'a.test' })).toBeNull();
+  });
+});
+
+describe('routeFor (Firefox) agrees with the PAC (Chrome)', () => {
+  const token = (r: Route) => (r.kind === 'direct' ? 'DIRECT' : r.kind === 'hold' ? HOLD : proxyToken(r.server));
+  const a = server({ id: 'a', host: 'a.proxy', port: 1, bypass: [...DEFAULT_BYPASS, '*.intra', '10.0.0.0/8'] });
+  const b = server({ id: 'b', scheme: 'socks5', host: '2001:db8::1', port: 2 });
+  const t = server({ id: 't', host: 'tested.proxy', port: 9000 });
+  const sw: SwitchProfile = {
+    id: 's', kind: 'switch', name: 'S', color: '#8b5cf6', fallback: 'a',
+    rules: [
+      { id: 'r1', type: 'wildcard', pattern: '*.video.test', target: 'b', enabled: true },
+      { id: 'r2', type: 'regex', pattern: '^bank\.', target: 'direct', enabled: true },
+      { id: 'r3', type: 'wildcard', pattern: 'gone.test', target: 'missing', enabled: true },
+      { id: 'r4', type: 'wildcard', pattern: 'off.test', target: 'b', enabled: false },
+    ],
+  };
+  const pacOnly: Profile = { id: 'pu', kind: 'pac', name: 'P', color: '#8b5cf6', url: 'https://x.test/p.pac' } as Profile;
+  const profiles: Profile[] = [a, b, t, sw, pacOnly];
+  const hosts = ['example.com', 'cdn.video.test', 'video.test', 'bank.test', 'gone.test', 'off.test', 'printer', 'x.intra',
+    '10.2.3.4', '11.2.3.4', 'localhost', '[::1]', 'api.ludaxproxy.com', 'API.LudaxProxy.com'];
+  const cases: [string, Parameters<typeof buildConfig>[0]][] = [
+    ['server', { mode: 'a', profiles }],
+    ['switch', { mode: 's', profiles }],
+    ['switch + overlay', { mode: 's', profiles, overlay: { host: 'api.ludaxproxy.com', via: t } }],
+    ['direct + overlay', { mode: 'direct', profiles, overlay: { host: 'api.ludaxproxy.com', via: t } }],
+    ['system + overlay', { mode: 'system', profiles, overlay: { host: 'api.ludaxproxy.com', via: t } }],
+    ['pac url + overlay', { mode: 'pu', profiles, overlay: { host: 'api.ludaxproxy.com', via: t } }],
+  ];
+  for (const [name, input] of cases) {
+    it(name, () => {
+      const routing = buildRouting(input);
+      if (routing.kind !== 'plan') throw new Error('expected a plan');
+      for (const h of hosts) expect(token(routeFor(routing.plan, h)), h).toBe(run(buildConfig(input), h));
+    });
+  }
+  it('modes without a plan', () => {
+    expect(buildRouting({ mode: 'direct', profiles })).toEqual({ kind: 'direct' });
+    expect(buildRouting({ mode: 'system', profiles })).toEqual({ kind: 'system' });
+    expect(buildRouting({ mode: 'pu', profiles })).toEqual({ kind: 'pac_url', url: 'https://x.test/p.pac' });
+    expect(buildRouting({ mode: 'nope', profiles })).toEqual({ kind: 'direct' });
   });
 });

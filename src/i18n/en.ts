@@ -120,6 +120,7 @@ export const en = {
   netSocks: 'The SOCKS connection failed ($1). Check that the protocol (SOCKS5, SOCKS4 or HTTP) matches this port.',
   netCert: 'The HTTPS proxy’s certificate is not trusted ($1). If your provider has no HTTPS port, use HTTP.',
   netAuth: 'The proxy asked for a login Chrome could not give ($1). Check the username and password, and use an HTTP or HTTPS port.',
+  netFirefoxPac: 'Firefox lets an extension use a PAC file only when it may run in private windows. Allow it in Add-ons and themes → LudaxProxy → Run in Private Windows, or use a proxy profile instead.',
   healthAuth: 'Wrong proxy username or password for $1.',
   healthConflict: 'Another extension controls Chrome’s proxy. Turn it off in chrome://extensions to use this one.',
   healthNotified: 'Proxy problem',

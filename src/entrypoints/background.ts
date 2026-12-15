@@ -23,9 +23,24 @@ import {
 import { readCounters, readLocal, writeLocal } from '../lib/store';
 import { fixLudaxPorts } from '../lib/ludax-format';
 import { deliverCheckResult } from '../lib/fresh-check';
+import { onFirefoxRequest, type RequestDetails } from '../lib/firefox-proxy';
 import type { CheckError, Identity } from '../lib/whoami';
 import type { Credential } from '../lib/model';
 import { UNINSTALL_URL } from '../lib/links';
+
+type FirefoxProxyApi = {
+  proxy: {
+    onRequest: { addListener(fn: (d: RequestDetails) => unknown, filter: { urls: string[] }): void };
+    onError: { addListener(fn: (e: unknown) => void): void };
+  };
+};
+type AuthEvent = {
+  addListener(
+    fn: (d: chrome.webRequest.OnAuthRequiredDetails) => Promise<chrome.webRequest.BlockingResponse>,
+    filter: { urls: string[] },
+    spec: string[],
+  ): void;
+};
 
 export type Message =
   | { type: 'setMode'; mode: string }
@@ -76,14 +91,30 @@ export default defineBackground(() => {
     if (alarm.name === RESTORE_ALARM) void writeLocal({ test: null }).then(reconcile);
   });
 
-  chrome.webRequest.onAuthRequired.addListener(
-    (details, callback) => {
-      onAuth(details).then(callback!, () => callback!({}));
-      return undefined;
-    },
-    { urls: ['<all_urls>'] },
-    ['asyncBlocking'],
-  );
+  if (import.meta.env.FIREFOX) {
+    // Firefox routes each request here (it cannot take an inline PAC). Must be registered at the
+    // top level so a request wakes the event page.
+    const proxy = (globalThis as unknown as { browser: FirefoxProxyApi }).browser.proxy;
+    proxy.onRequest.addListener((d) => onFirefoxRequest(d), { urls: ['<all_urls>'] });
+    proxy.onError.addListener(() => verifyProxy());
+    // Firefox answers logins from a promise with 'blocking' (it has no 'asyncBlocking').
+    (chrome.webRequest.onAuthRequired as unknown as AuthEvent).addListener(
+      (details) => onAuth(details).catch(() => ({})),
+      { urls: ['<all_urls>'] },
+      ['blocking'],
+    );
+  } else {
+    chrome.webRequest.onAuthRequired.addListener(
+      (details, callback) => {
+        onAuth(details).then(callback!, () => callback!({}));
+        return undefined;
+      },
+      { urls: ['<all_urls>'] },
+      ['asyncBlocking'],
+    );
+    // Confirm with a real check before reporting anything (a single failure is often site-specific).
+    chrome.proxy.onProxyError.addListener(() => verifyProxy());
+  }
 
   chrome.webRequest.onErrorOccurred.addListener((d) => void onRequestError(d), { urls: ['<all_urls>'] });
 
@@ -91,9 +122,6 @@ export default defineBackground(() => {
     forgetRequest(d.requestId);
     if (d.type === 'main_frame' && d.statusCode < 500) void onMainFrameOk();
   }, { urls: ['<all_urls>'] });
-
-  // Confirm with a real check before reporting anything (a single failure is often site-specific).
-  chrome.proxy.onProxyError.addListener(() => verifyProxy());
 
   chrome.commands.onCommand.addListener((command) => {
     if (command === 'toggle-proxy') void toggle();

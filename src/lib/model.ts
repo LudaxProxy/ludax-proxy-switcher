@@ -131,9 +131,12 @@ export function newId(prefix = 'p'): string {
   return prefix + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Chrome can only answer login prompts from HTTP and HTTPS proxies. */
+/**
+ * Chrome can only answer login prompts from HTTP and HTTPS proxies. Firefox also logs in to
+ * SOCKS5 (the login goes in its proxy info, lib/firefox-proxy.ts).
+ */
 export function supportsAuth(scheme: Scheme): boolean {
-  return scheme === 'http' || scheme === 'https';
+  return scheme === 'http' || scheme === 'https' || (!!import.meta.env.FIREFOX && scheme === 'socks5');
 }
 
 export function serverKey(p: { host: string; port: number }): string {

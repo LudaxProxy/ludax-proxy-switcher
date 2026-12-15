@@ -649,6 +649,8 @@ function SwitchFields({ draft, local, patch }: { draft: SwitchProfile; local: Lo
   };
   // Two targets on the same server with different logins: Chrome keeps only one login per server.
   const shared = useMemo(() => {
+    // Firefox sends each profile's own login with its requests, so a shared server is fine there.
+    if (import.meta.env.FIREFOX) return [];
     const used = new Set([...draft.rules.filter((r) => r.enabled).map((r) => r.target), draft.fallback]);
     const byKey = new Map<string, Set<string>>();
     for (const s of servers.filter((s) => used.has(s.id))) {

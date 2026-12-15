@@ -10,6 +10,7 @@
  * offscreen document cannot be used, the check runs in the worker as before.
  */
 import { checkIdentity, type CheckError, type Identity } from './whoami';
+import { newCheckConnection } from './firefox-proxy';
 
 type Opts = { timeoutMs?: number; fallback?: boolean };
 type Result = Identity | CheckError;
@@ -58,6 +59,12 @@ async function viaOffscreen({ timeoutMs = 12_000, fallback = true }: Opts): Prom
 
 export function freshCheck(opts: Opts = {}): Promise<Result> {
   const run = async (): Promise<Result> => {
+    // Firefox has no offscreen documents; its proxy listener gives each check its own
+    // connection instead (a new isolation key).
+    if (import.meta.env.FIREFOX) {
+      newCheckConnection();
+      return checkIdentity(opts);
+    }
     if (!chrome.offscreen?.createDocument) return checkIdentity(opts);
     try {
       return await viaOffscreen(opts);

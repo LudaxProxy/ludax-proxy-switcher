@@ -99,7 +99,18 @@ export function ipv4ToInt(s: string): number | null {
 }
 
 type Target = { token: string; bypass: BypassSpec };
-type Plan = { overlay: Overlay | null; rules: [string, string][]; targets: Record<string, Target>; fallback: string };
+/**
+ * Where traffic goes, as data. Chrome runs it as a generated PAC script (renderPac); Firefox,
+ * which cannot take an inline PAC, runs it per request with routeFor (same rules, same order).
+ * `servers` is not written into the PAC; Firefox needs the profiles to build its proxy info.
+ */
+export type Plan = {
+  overlay: Overlay | null;
+  rules: [string, string][];
+  targets: Record<string, Target>;
+  fallback: string;
+  servers: Record<string, ServerProfile>;
+};
 
 const DIRECT_KEY = '__direct__';
 
@@ -150,46 +161,118 @@ function FindProxyForURL(url, host) {
 `;
 }
 
+/**
+ * What the active mode needs from the browser: no proxy, the system's settings, a PAC file at
+ * a URL (only Chrome can force one), or a routing plan.
+ */
+export type Routing =
+  | { kind: 'direct' }
+  | { kind: 'system' }
+  | { kind: 'pac_url'; url: string }
+  | { kind: 'plan'; plan: Plan };
+
+/** One request's way out under a plan. `hold` = blocked (never sent direct). */
+export type Route = { kind: 'direct' } | { kind: 'hold' } | { kind: 'server'; server: ServerProfile };
+
+function compiled(source: string, cache: Map<string, RegExp | null>): RegExp | null {
+  if (!cache.has(source)) {
+    try {
+      cache.set(source, new RegExp(source, 'i'));
+    } catch {
+      cache.set(source, null);
+    }
+  }
+  return cache.get(source)!;
+}
+
+const reCache = new Map<string, RegExp | null>();
+
+function isBypassed(b: BypassSpec, h: string): boolean {
+  if (b.local && !h.includes('.') && !h.includes(':')) return true;
+  if (b.re.some((s) => compiled(s, reCache)?.test(h))) return true;
+  if (b.cidr.length) {
+    const v = ipv4ToInt(h);
+    if (v !== null && b.cidr.some(([base, mask]) => ((v & mask) >>> 0) === base)) return true;
+  }
+  return false;
+}
+
+/** The TypeScript twin of the PAC's FindProxyForURL (tests check that both agree). */
+export function routeFor(plan: Plan, host: string): Route {
+  const h = String(host).toLowerCase().replace(/^\[|\]$/g, '');
+  const go = (key: string): Route => {
+    if (key === DIRECT_KEY) return { kind: 'direct' };
+    const t = plan.targets[key];
+    const server = plan.servers[key];
+    if (!t || !server) return { kind: 'hold' };
+    return isBypassed(t.bypass, h) ? { kind: 'direct' } : { kind: 'server', server };
+  };
+  if (plan.overlay && h === plan.overlay.host.toLowerCase()) return { kind: 'server', server: plan.overlay.via };
+  for (const [source, key] of plan.rules) if (compiled(source, reCache)?.test(h)) return go(key);
+  if (plan.fallback.startsWith('!')) return plan.fallback === '!DIRECT' ? { kind: 'direct' } : { kind: 'hold' };
+  return go(plan.fallback);
+}
+
 export type BuildInput = {
   mode: ActiveMode;
   profiles: Profile[];
   overlay?: Overlay | null;
 };
 
-/** The Chrome proxy config for the active mode (and an optional tester overlay). */
-export function buildConfig({ mode, profiles, overlay = null }: BuildInput): ChromeProxyConfig {
+/** Where the active mode (and an optional tester overlay) sends traffic. */
+export function buildRouting({ mode, profiles, overlay = null }: BuildInput): Routing {
   const byId = new Map(profiles.map((p) => [p.id, p]));
   const active = mode === 'direct' || mode === 'system' ? null : byId.get(mode);
 
-  // Modes that cannot be written as a PAC. With an overlay, everything else is held (blocked)
+  // Modes that cannot be written as a plan. With an overlay, everything else is held (blocked)
   // for the few seconds the test runs, never sent direct.
   if (!active || active.kind === 'pac') {
-    const base: ChromeProxyConfig =
+    const base: Routing =
       mode === 'direct'
-        ? { mode: 'direct' }
+        ? { kind: 'direct' }
         : active?.kind === 'pac'
-          ? { mode: 'pac_script', pacScript: { url: active.url, mandatory: true } }
+          ? { kind: 'pac_url', url: active.url }
           : mode === 'system'
-            ? { mode: 'system' }
-            : { mode: 'direct' };
+            ? { kind: 'system' }
+            : { kind: 'direct' };
     if (!overlay) return base;
     const fallback = mode === 'direct' ? '!DIRECT' : '!' + HOLD;
-    return pac({ overlay, rules: [], targets: {}, fallback });
+    return { kind: 'plan', plan: { overlay, rules: [], targets: {}, fallback, servers: {} } };
   }
 
   if (active.kind === 'server') {
-    return pac({ overlay, rules: [], targets: { [active.id]: serverTarget(active) }, fallback: active.id });
+    return {
+      kind: 'plan',
+      plan: { overlay, rules: [], targets: { [active.id]: serverTarget(active) }, fallback: active.id, servers: { [active.id]: active } },
+    };
   }
-  return pac(switchPlan(active, byId, overlay));
+  return { kind: 'plan', plan: switchPlan(active, byId, overlay) };
+}
+
+/** The Chrome proxy config for the active mode (and an optional tester overlay). */
+export function buildConfig(input: BuildInput): ChromeProxyConfig {
+  const r = buildRouting(input);
+  switch (r.kind) {
+    case 'direct':
+      return { mode: 'direct' };
+    case 'system':
+      return { mode: 'system' };
+    case 'pac_url':
+      return { mode: 'pac_script', pacScript: { url: r.url, mandatory: true } };
+    case 'plan':
+      return pac(r.plan);
+  }
 }
 
 function switchPlan(sw: SwitchProfile, byId: Map<string, Profile>, overlay: Overlay | null): Plan {
   const targets: Record<string, Target> = {};
+  const servers: Record<string, ServerProfile> = {};
   const key = (target: string): string => {
     if (target === 'direct') return DIRECT_KEY;
     const p = byId.get(target);
     if (p?.kind !== 'server') return '__missing__';
     targets[p.id] ??= serverTarget(p);
+    servers[p.id] ??= p;
     return p.id;
   };
   const rules: [string, string][] = [];
@@ -197,7 +280,8 @@ function switchPlan(sw: SwitchProfile, byId: Map<string, Profile>, overlay: Over
     if (!rule.enabled || ruleError(rule)) continue;
     rules.push([ruleSource(rule), key(rule.target)]);
   }
-  return { overlay, rules, targets, fallback: key(sw.fallback) };
+  const fallback = key(sw.fallback);
+  return { overlay, rules, targets, fallback, servers };
 }
 
 function pac(plan: Plan): ChromeProxyConfig {
