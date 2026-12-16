@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.8 (beta)
 
 - **Location requests blocked while a proxy is on** (Settings, on by default). A website that asks for your location (navigator.geolocation) gets the same answer as when you click Block, and the permission reads "denied", so your real position can't give the proxy away. No prompt is shown, and everything is back to normal on Direct. Needs no new permission.
 - **Time zone and language follow your IP on Direct and System too**, when a VPN or system proxy outside Chrome puts your IP in another country than your computer's clock. Websites then see that country's time zone, language and Accept-Language header (a US IP no longer shows a Brazilian language), and location requests are blocked. At home nothing changes. The IP is checked again at Chrome start and every few minutes while you browse. "Match the proxy" is now called "Match my IP".
