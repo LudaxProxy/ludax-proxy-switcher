@@ -396,11 +396,15 @@ test('time zone, language and location block: manual choice and “match my IP�
       const K = (globalThis as any).KeyboardLayoutMap;
       return {
         y: m.get('KeyY'), z: m.get('KeyZ'), semi: m.get('Semicolon'), q: m.has('KeyQ'), size: m.size,
-        listed: [...m].length, forEach: (() => { let n = 0; m.forEach(() => n++); return n; })(),
+        listed: [...m].length, listedY: Object.fromEntries([...m]).KeyY, entriesSemi: Object.fromEntries(m.entries()).Semicolon,
+        keys: [...m.keys()].includes('KeyY'), values: [...m.values()].includes('ö'),
+        forEach: (() => { let n = 0; let y = ''; m.forEach((v: string, k: string, map: unknown) => { n++; if (k === 'KeyY' && map === m) y = v; }); return `${n}:${y}`; })(),
         real: m instanceof K, native: String(K.prototype.get).includes('[native code]'),
       };
     }),
-  ).toEqual({ y: 'z', z: 'y', semi: 'ö', q: true, size: 48, listed: 48, forEach: 48, real: true, native: true });
+  ).toEqual({
+    y: 'z', z: 'y', semi: 'ö', q: true, size: 48, listed: 48, listedY: 'z', entriesSemi: 'ö', keys: true, values: true, forEach: '48:z', real: true, native: true,
+  });
 
   // Off gives the real values back.
   await settings({ tzMode: 'off', langMode: 'off', geoBlock: false });
