@@ -340,7 +340,7 @@ test('popup renders the active proxy and its checks', async () => {
   await popup.close();
 });
 
-test('time zone, language and location block: manual choice and “match the proxy” reach web pages', async () => {
+test('time zone, language and location block: manual choice and “match my IP” (proxy, and VPN on Direct) reach web pages', async () => {
   const web = await context.newPage();
   const seen = async () => {
     await web.goto('https://api.ludaxproxy.com/whoami?page=' + Math.random());
@@ -378,11 +378,22 @@ test('time zone, language and location block: manual choice and “match the pro
     }),
   ).toEqual({ code: 1, isError: true, watch: 1, state: 'denied', native: true });
 
-  // Proxy off: auto gives the real values back.
+  // Direct: the check reports Switzerland, and this computer's clock is not Swiss, as behind an
+  // OS-level VPN: auto follows the IP there too (time zone, language, header, location block).
+  const realZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  expect(realZone).not.toBe('Europe/Zurich');
   await msg({ type: 'setMode', mode: 'direct' });
+  await msg({ type: 'check' });
+  await expect.poll(async () => (await session()).spoof).toEqual({ tz: 'Europe/Zurich', lang: 'de-CH', geo: true });
+  const ch = await seen();
+  expect(ch.tz).toBe('Europe/Zurich');
+  expect(ch.lang).toBe('de-CH');
+  expect(ch.al).toBe('de-CH,de;q=0.9,en-US;q=0.8,en;q=0.7');
+
+  // Off gives the real values back.
+  await settings({ tzMode: 'off', langMode: 'off', geoBlock: false });
   await expect.poll(async () => (await session()).spoof).toEqual({ tz: null, lang: null, geo: false });
-  const real = await seen();
-  expect(real.tz).not.toBe('Australia/Sydney');
-  await settings({ tzMode: 'off', langMode: 'off' });
+  expect((await seen()).tz).toBe(realZone);
+  await settings({ geoBlock: true });
   await web.close();
 });

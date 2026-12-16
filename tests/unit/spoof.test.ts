@@ -32,6 +32,22 @@ describe('time zone / language choice', () => {
     expect(desiredSpoof({ ...settings, geoBlock: false }, true, 'DE').geo).toBe(false);
     expect(desiredSpoof(settings, false, null).geo).toBe(false);
   });
+
+  it('on Direct / System follows the IP only when the computer is not in its country', () => {
+    const brazil = { timeZone: 'America/Sao_Paulo', languages: ['pt-BR', 'pt'] };
+    // At home: nothing changes.
+    expect(desiredSpoof(settings, false, 'BR', undefined, brazil)).toEqual({ tz: null, lang: null, geo: false });
+    // A VPN to the US: US time zone, English and the location block.
+    expect(desiredSpoof(settings, false, 'US', undefined, brazil)).toEqual({ tz: 'America/New_York', lang: 'en-US', geo: true });
+    // Away, but the real language fits the IP's country: the language stays.
+    expect(desiredSpoof(settings, false, 'US', undefined, { timeZone: 'Europe/London', languages: ['en-GB', 'en'] })).toEqual({ tz: 'America/New_York', lang: null, geo: true });
+    // At home with a language of elsewhere (a German living in the US): left alone.
+    expect(desiredSpoof(settings, false, 'US', undefined, { timeZone: 'America/Chicago', languages: ['de-DE', 'de'] })).toEqual({ tz: null, lang: null, geo: false });
+    // Off stays off (the location block is its own choice); no check result yet: nothing.
+    expect(desiredSpoof({ ...settings, tzMode: 'off', langMode: 'off' }, false, 'US', undefined, brazil)).toEqual({ tz: null, lang: null, geo: true });
+    expect(desiredSpoof({ ...settings, geoBlock: false }, false, 'US', undefined, brazil).geo).toBe(false);
+    expect(desiredSpoof(settings, false, null, undefined, brazil)).toEqual({ tz: null, lang: null, geo: false });
+  });
   it('builds the Accept-Language header', () => {
     expect(acceptLanguage('de-DE')).toBe('de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7');
     expect(acceptLanguage('en-GB')).toBe('en-GB,en;q=0.9');

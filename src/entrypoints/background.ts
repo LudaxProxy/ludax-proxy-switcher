@@ -1,5 +1,6 @@
 import {
   forgetRequest,
+  keepDirectChecked,
   loadCache,
   nextProfile,
   onAuth,
@@ -67,9 +68,12 @@ export default defineBackground(() => {
     await reconcile();
     await syncSpoof();
     await syncWebrtc();
+    void keepDirectChecked(true);
   });
 
-  chrome.runtime.onStartup.addListener(() => void syncWebrtc().catch(() => undefined).then(reconcile).then(syncSpoof));
+  chrome.runtime.onStartup.addListener(
+    () => void syncWebrtc().catch(() => undefined).then(reconcile).then(syncSpoof).then(() => keepDirectChecked(true)),
+  );
 
   chrome.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'local' && ('profiles' in changes || 'mode' in changes || 'settings' in changes || 'secrets' in changes)) {

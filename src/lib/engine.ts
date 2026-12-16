@@ -394,6 +394,23 @@ export async function onMainFrameOk() {
   if (testing) return;
   const session = await readSession();
   if (session.health.status === 'down') await setHealth({ status: 'ok' });
+  void keepDirectChecked();
+}
+
+const DIRECT_RECHECK_MS = 5 * 60_000;
+let lastDirectCheck = 0;
+
+/**
+ * On Direct / System the exit IP changes without the extension knowing (an OS VPN turned on or
+ * off). While the time zone or language follows it, check again now and then as pages load.
+ */
+export async function keepDirectChecked(force = false) {
+  const { local } = await state();
+  if (local.mode !== 'direct' && local.mode !== 'system') return;
+  if (local.settings.tzMode !== 'auto' && local.settings.langMode !== 'auto') return;
+  if (!force && Date.now() - lastDirectCheck < DIRECT_RECHECK_MS) return;
+  lastDirectCheck = Date.now();
+  void refreshIdentity();
 }
 
 /* ---------------------------------------------------------------- badge */
@@ -467,7 +484,9 @@ export async function syncSpoof(): Promise<void> {
   const checked = id && id.mode === mode && !isError(id.result) ? id.result.countryCode : null;
   const country = checked ?? (ludax?.country ? ludax.country.toUpperCase() : null);
   const state_ = ludax && country === ludax.country.toUpperCase() ? ludax.state : undefined;
-  const want = desiredSpoof(local.settings, proxyOn, country, state_);
+  // The worker is not spoofed: these are the browser's real time zone and languages.
+  const real = { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, languages: navigator.languages ?? [] };
+  const want = desiredSpoof(local.settings, proxyOn, country, state_, real);
   // Always applied: registered page scripts outlive the session record (Chrome restarts).
   const applied = await applySpoof(want);
   if (applied.tz === session.spoof.tz && applied.lang === session.spoof.lang && applied.geo === session.spoof.geo) return;

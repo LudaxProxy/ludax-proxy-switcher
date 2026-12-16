@@ -1,5 +1,5 @@
 /**
- * Shows websites the time zone and language of the proxy's country (or the user's fixed
+ * Shows websites the time zone and language of the exit IP's country (or the user's fixed
  * choice), and while a proxy is on answers their location requests with "denied" (the
  * real position would give the user away). Two parts, both only while a feature applies:
  *  - public/page-spoof.js, registered as a page script (MAIN world, document_start, all
@@ -8,7 +8,7 @@
  * Nothing is read from pages and nothing is sent anywhere.
  */
 import index from '../data/spoof-index.json';
-import { countryZones } from './tz-check';
+import { checkTz, countryZones } from './tz-check';
 import type { Settings } from './model';
 
 export const SCRIPT_ID = 'lps-spoof';
@@ -71,22 +71,32 @@ export function localeForCountry(cc: string | null | undefined): string | null {
 export const allZones = (): string[] => index.zones;
 export const allLocales = (): string[] => index.locales;
 
+/** The browser's own time zone and languages (what pages see without the extension). */
+export type RealLocale = { timeZone: string; languages: readonly string[] };
+
 /**
- * What websites should see. Auto follows the country of the proxy in use (only while a proxy
- * is on); a manual choice applies always; off leaves the real values. The location block
- * applies only while a proxy is on.
+ * What websites should see. Auto follows the country of the exit IP: always while a proxy is
+ * on; on Direct / System only when the computer's own time zone is not in that country (an
+ * OS-level VPN or system proxy is in between), and then the language only if the real one does
+ * not fit that country. At home nothing changes. A manual choice applies always; off leaves the
+ * real values. The location block applies whenever the time zone would follow the IP.
  */
 export function desiredSpoof(
   settings: Pick<Settings, 'tzMode' | 'tzManual' | 'langMode' | 'langManual' | 'geoBlock'>,
   proxyOn: boolean,
   country: string | null,
   state?: string,
+  real?: RealLocale,
 ): Spoof {
+  const report = !proxyOn && country && real ? checkTz(country, real.timeZone, real.languages) : null;
+  const away = !!report && report.timezone === 'mismatch';
+  const followTz = proxyOn || away;
+  const followLang = proxyOn || (away && report!.language !== 'ok');
   const tz =
-    settings.tzMode === 'manual' ? (ZONES.has(settings.tzManual) ? settings.tzManual : null) : settings.tzMode === 'auto' && proxyOn ? zoneForCountry(country, state) : null;
+    settings.tzMode === 'manual' ? (ZONES.has(settings.tzManual) ? settings.tzManual : null) : settings.tzMode === 'auto' && followTz ? zoneForCountry(country, state) : null;
   const lang =
-    settings.langMode === 'manual' ? (LOCALES.has(settings.langManual) ? settings.langManual : null) : settings.langMode === 'auto' && proxyOn ? localeForCountry(country) : null;
-  return { tz, lang, geo: settings.geoBlock && proxyOn };
+    settings.langMode === 'manual' ? (LOCALES.has(settings.langManual) ? settings.langManual : null) : settings.langMode === 'auto' && followLang ? localeForCountry(country) : null;
+  return { tz, lang, geo: settings.geoBlock && followTz };
 }
 
 export function acceptLanguage(lang: string): string {
