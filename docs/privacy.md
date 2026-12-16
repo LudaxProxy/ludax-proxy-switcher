@@ -8,7 +8,7 @@ sitemap: false
 
 # Privacy policy
 
-_LudaxProxy Switcher (Chrome extension). Last updated: 2 December 2026._
+_LudaxProxy Switcher (Chrome extension). Last updated: 16 December 2026._
 
 ## Summary
 
@@ -24,7 +24,7 @@ The extension does not collect personal data. It has no analytics, no telemetry,
 
 | Destination | When | What it receives |
 |---|---|---|
-| `api.ludaxproxy.com` (LudaxProxy) | When the extension checks your connection: after you switch profiles, when you open the popup or report, and in the proxy tester | A normal HTTPS request through your current connection. Like any website, it sees the IP address you connect from, your browser's user agent and TLS/HTTP connection details. The request carries no cookies, no account data and no proxy password. |
+| `api.ludaxproxy.com` (LudaxProxy) | When the extension checks your connection: after you switch profiles, when you open the popup or report, and in the proxy tester; on Direct or System with the time zone or language set to match your IP, also when Chrome starts and every few minutes while you browse | A normal HTTPS request through your current connection. Like any website, it sees the IP address you connect from, your browser's user agent and TLS/HTTP connection details. The request carries no cookies, no account data and no proxy password. |
 | `cloudflare.com` (Cloudflare), then `api.ipify.org` (ipify) | Only when the check above fails, in that order | The same kind of request. |
 | `stun.cloudflare.com` (Cloudflare) | When the WebRTC check runs | A WebRTC (STUN) request, which shows the address your browser reaches the internet from over UDP. |
 | Your proxy servers | Whenever you use them | Your browsing traffic and the proxy login you entered for that server. |
@@ -33,7 +33,7 @@ The extension itself stores the result of each check only in Chrome's temporary 
 
 ## Time zone and language
 
-While it is on (Settings → Time zone and language), the extension adds a small script to the web pages you open, before their own scripts, so they see the time zone and language you chose (by default, those of your proxy's country), and it sets the matching `Accept-Language` header. The script only changes what the page's date, language and number functions report. It reads nothing from pages and sends nothing anywhere.
+While it is on (Settings → Time zone and language), the extension adds a small script to the web pages you open, before their own scripts, so they see the time zone and language you chose (by default, those of your IP's country: while a proxy is on, or on Direct and System when a VPN puts your IP in another country than your computer's clock), and it sets the matching `Accept-Language` header. The script only changes what the page's date, language, number and keyboard layout functions report and, while the location block is on (Settings), answers the page's location requests with "denied". It reads nothing from pages and sends nothing anywhere.
 
 ## Saved proxy logins
 
