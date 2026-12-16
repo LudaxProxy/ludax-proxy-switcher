@@ -389,6 +389,18 @@ test('time zone, language and location block: manual choice and “match my IP�
   expect(ch.tz).toBe('Europe/Zurich');
   expect(ch.lang).toBe('de-CH');
   expect(ch.al).toBe('de-CH,de;q=0.9,en-US;q=0.8,en;q=0.7');
+  // The keyboard layout matches the language too (Swiss QWERTZ), on the real KeyboardLayoutMap.
+  expect(
+    await web.evaluate(async () => {
+      const m = await (navigator as any).keyboard.getLayoutMap();
+      const K = (globalThis as any).KeyboardLayoutMap;
+      return {
+        y: m.get('KeyY'), z: m.get('KeyZ'), semi: m.get('Semicolon'), q: m.has('KeyQ'), size: m.size,
+        listed: [...m].length, forEach: (() => { let n = 0; m.forEach(() => n++); return n; })(),
+        real: m instanceof K, native: String(K.prototype.get).includes('[native code]'),
+      };
+    }),
+  ).toEqual({ y: 'z', z: 'y', semi: 'ö', q: true, size: 48, listed: 48, forEach: 48, real: true, native: true });
 
   // Off gives the real values back.
   await settings({ tzMode: 'off', langMode: 'off', geoBlock: false });

@@ -368,7 +368,7 @@ export const en = {
   spoofSearchLang: 'Search languages…',
   spoofNow: 'Websites see now:',
   spoofReal: 'your real one',
-  spoofHint: 'Applies to pages opened from now on: reload tabs that are already open. Websites also get the matching Accept-Language header. Background scripts of a page (web workers) still see the real values.',
+  spoofHint: 'Applies to pages opened from now on: reload tabs that are already open. Websites also get the matching Accept-Language header and keyboard layout. Background scripts of a page (web workers) still see the real values.',
   tzSetByExt: 'Set by the extension for websites (Settings → Time zone and language).',
 
   // Generic

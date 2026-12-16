@@ -3,7 +3,8 @@
  * and while a proxy is on answers their location requests with "denied".
  * Runs inside the page before any of the page's own scripts (registered only while the
  * feature is on). It changes what Date, Intl, navigator and its geolocation report; it reads
- * nothing from the page and sends nothing anywhere. The chosen zone / language / location
+ * nothing from the page and sends nothing anywhere. With a language it also shows that
+ * language's keyboard layout (navigator.keyboard.getLayoutMap). The chosen zone / language / location
  * block come from the one-line files registered just before this one (globalThis.__lpsTz /
  * __lpsLang / __lpsGeo), removed here at once.
  */
@@ -113,6 +114,64 @@
       getter(N, 'language', Object.getOwnPropertyDescriptor({ get language() { return LANG; } }, 'language').get);
       getter(N, 'languages', Object.getOwnPropertyDescriptor({ get languages() { return languages; } }, 'languages').get);
     }
+  }
+
+  /* ---- keyboard layout -------------------------------------------------------------- */
+  // navigator.keyboard.getLayoutMap() tells pages which key each physical key types, so a
+  // Brazilian or German keyboard would show behind a US language. Pages get the layout of
+  // the chosen language. Chrome reports an ASCII-capable layout (US for Russian, Greek…), so
+  // languages not listed here get the US one, as Chrome itself would show.
+  const KLM = LANG && g.KeyboardLayoutMap && g.Keyboard && g.Keyboard.prototype.getLayoutMap ? g.KeyboardLayoutMap.prototype : null;
+  if (KLM) {
+    const US = {};
+    'abcdefghijklmnopqrstuvwxyz'.split('').forEach((c) => (US['Key' + c.toUpperCase()] = c));
+    '0123456789'.split('').forEach((c) => (US['Digit' + c] = c));
+    Object.assign(US, { Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', IntlBackslash: '\\' });
+    const qwertz = { KeyY: 'z', KeyZ: 'y' };
+    const azerty = {
+      KeyQ: 'a', KeyA: 'q', KeyW: 'z', KeyZ: 'w', KeyM: ',', Semicolon: 'm', Digit1: '&', Digit2: 'é', Digit3: '"', Digit4: "'", Digit5: '(',
+      Digit6: '-', Digit7: 'è', Digit8: '_', Digit9: 'ç', Digit0: 'à', Minus: ')', Equal: '=', BracketLeft: '^', BracketRight: '$', Backslash: '*',
+      Quote: 'ù', Backquote: '²', Comma: ';', Period: ':', Slash: '!', IntlBackslash: '<',
+    };
+    const nordic = { Backquote: '§', Minus: '+', Equal: '´', BracketLeft: 'å', BracketRight: '¨', Backslash: "'", Semicolon: 'ö', Quote: 'ä', Slash: '-', IntlBackslash: '<' };
+    const swiss = { ...qwertz, Backquote: '§', Minus: "'", Equal: '^', BracketRight: '¨', Backslash: '$', Slash: '-', IntlBackslash: '<' };
+    const LAYOUTS = {
+      'en-GB': { Backslash: '#' }, 'en-IE': { Backslash: '#' },
+      de: { ...qwertz, Backquote: '^', Minus: 'ß', Equal: '´', BracketLeft: 'ü', BracketRight: '+', Backslash: '#', Semicolon: 'ö', Quote: 'ä', Slash: '-', IntlBackslash: '<' },
+      'de-CH': { ...swiss, BracketLeft: 'ü', Semicolon: 'ö', Quote: 'ä' },
+      'fr-CH': { ...swiss, BracketLeft: 'è', Semicolon: 'é', Quote: 'à' },
+      'it-CH': { ...swiss, BracketLeft: 'è', Semicolon: 'é', Quote: 'à' },
+      fr: azerty, 'fr-CA': {},
+      es: { Backquote: 'º', Minus: "'", Equal: '¡', BracketLeft: '`', BracketRight: '+', Backslash: 'ç', Semicolon: 'ñ', Quote: '´', Slash: '-', IntlBackslash: '<' },
+      it: { Backquote: '\\', Minus: "'", Equal: 'ì', BracketLeft: 'è', BracketRight: '+', Backslash: 'ù', Semicolon: 'ò', Quote: 'à', Slash: '-', IntlBackslash: '<' },
+      pt: { Backquote: '\\', Minus: "'", Equal: '«', BracketLeft: '+', BracketRight: '´', Backslash: '~', Semicolon: 'ç', Quote: 'º', Slash: '-', IntlBackslash: '<' },
+      'pt-BR': { Backquote: "'", BracketLeft: '´', BracketRight: '[', Backslash: ']', Semicolon: 'ç', Quote: '~', Slash: ';', IntlRo: '/' },
+      sv: nordic, fi: nordic,
+      nb: { ...nordic, Backquote: '|', Equal: '\\', Semicolon: 'ø', Quote: 'æ' }, no: { ...nordic, Backquote: '|', Equal: '\\', Semicolon: 'ø', Quote: 'æ' },
+      da: { ...nordic, Backquote: '½', Semicolon: 'æ', Quote: 'ø' },
+      tr: { Backquote: '"', Minus: '*', Equal: '-', BracketLeft: 'ğ', BracketRight: 'ü', Backslash: ',', KeyI: 'ı', Quote: 'i', Semicolon: 'ş', Comma: 'ö', Period: 'ç', Slash: '.', IntlBackslash: '<' },
+    };
+    const layout = new Map(Object.entries({ ...US, ...(LAYOUTS[LANG] || LAYOUTS[base] || {}) }));
+    const ours = new WeakSet(); // the real maps handed out, now answering with `layout`
+    method(g.Keyboard.prototype, 'getLayoutMap', (real) => ({ getLayoutMap() {
+      return real.call(this).then((map) => { ours.add(map); return map; });
+    } }).getLayoutMap);
+    const pick = (map) => (ours.has(map) ? layout : null);
+    for (const key of ['get', 'has'])
+      method(KLM, key, (real) => ({ [key](code) { const l = pick(this); return l ? l[key](String(code)) : real.call(this, code); } })[key]);
+    method(KLM, 'forEach', (real) => ({ forEach(cb, thisArg) {
+      const l = pick(this);
+      if (!l) return real.call(this, cb, thisArg);
+      if (typeof cb !== 'function') return real.call(this, cb, thisArg);
+      l.forEach((v, k) => cb.call(thisArg, v, k, this));
+    } }).forEach);
+    for (const key of ['entries', 'keys', 'values']) {
+      const isIter = KLM[Symbol.iterator] === KLM[key];
+      method(KLM, key, (real) => ({ [key]() { const l = pick(this); return l ? l[key]() : real.call(this); } })[key]);
+      if (isIter) Object.defineProperty(KLM, Symbol.iterator, { ...Object.getOwnPropertyDescriptor(KLM, Symbol.iterator), value: KLM[key] });
+    }
+    const realSize = (Object.getOwnPropertyDescriptor(KLM, 'size') || {}).get;
+    if (realSize) getter(KLM, 'size', Object.getOwnPropertyDescriptor({ get size() { const l = pick(this); return l ? l.size : realSize.call(this); } }, 'size').get);
   }
   const loc = (locales) => (locales === undefined && LANG ? LANG : locales);
 
