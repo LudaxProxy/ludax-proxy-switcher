@@ -2,7 +2,7 @@
  * Chrome Web Store images from the current UI screenshots (run `npx playwright test screenshots`
  * first): five 1280x800 screenshots with a caption, the 440x280 small promo tile and the
  * 1400x560 marquee. JPEG, so no alpha channel (the store refuses transparent images).
- *   node scripts/store-assets.mjs   ->  marketing/store/*.jpg
+ *   node scripts/store-assets.mjs   ->  marketing/store/*.jpg (+ marketing/screenshots/match-your-ip-card.png for the site)
  */
 import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -71,7 +71,7 @@ const matchSlide = () => {
     <h1 style="margin-top:34px">Time zone, language,<br>keyboard: <span class="grad">match your IP</span></h1>
     <p style="margin-top:20px;max-width:520px">Websites compare them with your IP’s country. With a proxy, or a VPN on Direct, they see the ones of your IP, and location requests are blocked.</p>
     <div class="chips"><span>No new permission</span><span>Works with VPNs</span><span>At home nothing changes</span></div></div>
-  <div style="border-radius:18px;border:1px solid rgba(255,255,255,.12);background:rgba(20,22,34,.92);box-shadow:0 30px 80px -20px rgba(0,0,0,.7);padding:26px 28px">
+  <div id="card" style="border-radius:18px;border:1px solid rgba(255,255,255,.12);background:rgba(20,22,34,.92);box-shadow:0 30px 80px -20px rgba(0,0,0,.7);padding:26px 28px">
     <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:rgba(139,92,246,.14);font-weight:600;font-size:17px">
       <img src="${flag('US')}" style="width:28px;height:20px;border-radius:3px">Your IP: United States
       <span style="margin-left:auto;color:#a5f3c4;font-size:14px">● proxy or VPN</span></div>
@@ -117,5 +117,14 @@ for (const [name, w, h, body] of PAGES) {
   await page.screenshot({ path: path.join(OUT, `${name}.jpg`), type: 'jpeg', quality: 92 });
   await page.close();
   console.log(name, `${w}x${h}`);
+}
+// The comparison card alone, at 2x, for the extension page on ludaxproxy.com.
+{
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+  await page.setContent(`<!doctype html><html><head><style>${CSS}</style></head><body style="--w:1280px;--h:800px">${matchSlide()}</body></html>`);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(200);
+  await page.locator('#card').screenshot({ path: path.join(root, 'marketing/screenshots/match-your-ip-card.png') });
+  console.log('match-your-ip-card (2x)');
 }
 await browser.close();
