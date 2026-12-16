@@ -33,7 +33,8 @@
 - **Auto switch rules**: send chosen sites through a proxy, or never through one. Host wildcards and regular expressions, in order. Add the current site from the popup.
 - **Identity check**: exit IP, country, connection type (residential, datacenter or mobile), network (ASN), round trip, all in the popup.
 - **WebRTC leak check** with a one-click **Protect** (Chrome's “disable non-proxied UDP” setting), and Undo.
-- **Time zone and language match**: while a proxy is on, websites see the time zone, language and `Accept-Language` of the proxy's country. Each can be set to match the proxy, a fixed choice, or off.
+- **Time zone, language and keyboard match**: websites see the time zone, language, `Accept-Language` and keyboard layout of your IP's country: while a proxy is on, and on Direct or System when a VPN puts your IP in another country. Each can be set to match your IP, a fixed choice, or off.
+- **Location block**: while a proxy is on, websites that ask for your location get “denied”, as if you had clicked Block, with no prompt.
 - **TLS and HTTP fingerprint** (JA4, HTTP/2) as the check server saw your browser.
 - **Proxy tester**: test saved or pasted proxies one at a time without disturbing your browsing.
 - **Import**: paste lists (`host:port`, `host:port:user:pass`, `user:pass@host:port`, with or without `scheme://`), bring your **SwitchyOmega / ZeroOmega** backup, or export and import JSON.
@@ -51,17 +52,17 @@ WebRTC can show websites your real IP address even while a proxy is on. The popu
 
 Addresses in the screenshots are examples.
 
-## Time zone and language
+## Time zone, language, keyboard and location
 
-A proxy changes your IP, but your browser still tells websites your own time zone and language. Many sites compare the two, and a mismatch (a German IP with New York time and US English) is a common reason for captchas and blocked sign-ups.
+A proxy changes your IP, but your browser still tells websites your own time zone, language, keyboard layout and location. Many sites compare the two, and a mismatch (a German IP with New York time and US English) is a common reason for captchas and blocked sign-ups.
 
-While a proxy is on, LudaxProxy Switcher shows websites the **time zone, local time, language, number and date formats, and `Accept-Language` header of the proxy's country**, before any page script runs. Time zone and language are set separately in **Settings**:
+While a proxy is on, LudaxProxy Switcher shows websites the **time zone, local time, language, number and date formats, `Accept-Language` header and keyboard layout of the proxy's country**, before any page script runs, and answers their **location requests with “denied”**. Time zone and language are set separately in **Settings**:
 
-- **Match the proxy** (default): follows the country of the proxy's IP (and the US state, for LudaxProxy profiles). Only while a proxy is on.
+- **Match my IP** (default): follows the country of the IP websites see (and the US state, for LudaxProxy profiles). Always while a proxy is on; on Direct or System only when a VPN or system proxy puts your IP in another country than your computer's clock, so at home nothing changes.
 - **Choose**: always the time zone or language you pick.
 - **Off**: never changed.
 
-Reload tabs that were already open. Details: [docs/time-zone-and-language.md](docs/time-zone-and-language.md).
+The location block is its own checkbox in Settings (on by default). Reload tabs that were already open. Details: [docs/time-zone-and-language.md](docs/time-zone-and-language.md).
 
 ## Screenshots
 
@@ -83,7 +84,7 @@ The extension has **no analytics, no telemetry and no remote code**. It contacts
 
 | Destination | When | What it receives |
 |---|---|---|
-| `api.ludaxproxy.com/whoami` | Identity check, proxy tester | Your visible IP and your browser's TLS/HTTP details, through your current connection |
+| `api.ludaxproxy.com/whoami` | Identity check, proxy tester; on Direct or System with matching on, also at Chrome start and every few minutes while you browse | Your visible IP and your browser's TLS/HTTP details, through your current connection |
 | `cloudflare.com/cdn-cgi/trace`, then `api.ipify.org` | Only if the check above fails, in that order | The same kind of data |
 | `stun.cloudflare.com` | WebRTC check | A WebRTC (STUN) request |
 | Your proxy servers | Whenever you use them | Your traffic and your proxy login |
@@ -101,7 +102,7 @@ Proxy passwords are stored only in Chrome's local extension storage on your comp
 | `alarms` | To restore your setting if a proxy test is interrupted |
 | `offscreen` | To run each connection check over a new connection, so rotating proxies show their new IP |
 | `notifications` | To tell you when the proxy stops working (can be turned off) |
-| `scripting` | To show websites the time zone and language you chose (a script added to pages before their own; it reads nothing and sends nothing) |
+| `scripting` | To show websites the time zone, language and keyboard layout you chose and block their location requests (a script added to pages before their own; it reads nothing and sends nothing) |
 | `declarativeNetRequestWithHostAccess` | To send the matching `Accept-Language` header |
 | `browsingData` | To clear Chrome's saved login for the LudaxProxy gateway when you change its country or session, so no restart is needed |
 | `activeTab` | To read the current site's name when you click “Always / Never proxy this site” |
@@ -110,7 +111,7 @@ Proxy passwords are stored only in Chrome's local extension storage on your comp
 
 - **Chrome cannot log in to SOCKS proxies.** SOCKS without a login works.
 - **Chrome keeps a proxy login until it restarts.** For the LudaxProxy gateway and proxies given by IP address, the extension clears that saved login when you change it (it removes the browsing data of the proxy's own address only), so the change applies at once. For other proxies, restart Chrome after changing the login of a server you already used; the extension tells you when the result does not match.
-- **Time zone and language** are changed for web pages, not inside a page's web workers.
+- **Time zone, language and keyboard layout** are changed for web pages, not inside a page's web workers. The keyboard layout comes from standard tables (US, UK, German, Swiss, French, Spanish, Italian, Portuguese, Brazilian, Nordic, Turkish; others get US, as Chrome reports for non-Latin layouts).
 - **LudaxProxy TLS plans** re-sign HTTPS with LudaxProxy's own certificate, so they are for code, not for browsing. LudaxProxy profiles show ready-made snippets.
 - Fingerprint figures are diagnostics from the check server. They do not promise how any website treats you.
 - The extension explains how DNS is handled for each proxy type but does not run a DNS leak test.
