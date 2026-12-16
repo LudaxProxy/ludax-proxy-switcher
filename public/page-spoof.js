@@ -1,21 +1,25 @@
 /*
- * LudaxProxy Switcher: shows websites the time zone and language of your proxy's country.
+ * LudaxProxy Switcher: shows websites the time zone and language of your proxy's country,
+ * and while a proxy is on answers their location requests with "denied".
  * Runs inside the page before any of the page's own scripts (registered only while the
- * feature is on). It changes what Date, Intl and navigator report; it reads nothing from the
- * page and sends nothing anywhere. The chosen zone / language come from the one-line files
- * registered just before this one (globalThis.__lpsTz / __lpsLang), removed here at once.
+ * feature is on). It changes what Date, Intl, navigator and its geolocation report; it reads
+ * nothing from the page and sends nothing anywhere. The chosen zone / language / location
+ * block come from the one-line files registered just before this one (globalThis.__lpsTz /
+ * __lpsLang / __lpsGeo), removed here at once.
  */
 (() => {
   const g = globalThis;
   const TZ = typeof g.__lpsTz === 'string' ? g.__lpsTz : null;
   const LANG = typeof g.__lpsLang === 'string' ? g.__lpsLang : null;
+  const GEO = g.__lpsGeo === true;
   try {
     delete g.__lpsTz;
     delete g.__lpsLang;
+    delete g.__lpsGeo;
   } catch {
     /* ignore */
   }
-  if (!TZ && !LANG) return;
+  if (!TZ && !LANG && !GEO) return;
 
   /* ---- keep replaced functions looking native ---------------------------------------- */
   const fnToString = Function.prototype.toString;
@@ -55,6 +59,50 @@
     Object.defineProperty(holder, key, { ...Object.getOwnPropertyDescriptor(holder, key), value: Fake });
     return Real;
   };
+
+  /* ---- location ---------------------------------------------------------------------- */
+  // The real position would give the user away behind the proxy: every request gets the
+  // answer Chrome gives when the user blocks location for the site, and the permission reads
+  // "denied" to match. No prompt is shown.
+  if (GEO && g.Geolocation) {
+    const E = g.GeolocationPositionError;
+    const denied = () => {
+      const err = Object.create(E ? E.prototype : Object.prototype);
+      Object.defineProperty(err, 'code', { value: 1, configurable: true });
+      Object.defineProperty(err, 'message', { value: 'User denied Geolocation', configurable: true });
+      return err;
+    };
+    const fail = (error) => {
+      if (typeof error === 'function') setTimeout(() => error(denied()), 0);
+    };
+    let watchId = 0;
+    const G = g.Geolocation.prototype;
+    // A missing success callback still throws the browser's own TypeError.
+    method(G, 'getCurrentPosition', (real) => ({ getCurrentPosition(success, error, options) {
+      if (typeof success !== 'function') return real.call(this, success, error, options);
+      fail(error);
+    } }).getCurrentPosition);
+    method(G, 'watchPosition', (real) => ({ watchPosition(success, error, options) {
+      if (typeof success !== 'function') return real.call(this, success, error, options);
+      fail(error);
+      return ++watchId;
+    } }).watchPosition);
+    method(G, 'clearWatch', (real) => ({ clearWatch(id) { if (!(id > 0 && id <= watchId)) real.call(this, id); } }).clearWatch);
+    const Pm = g.Permissions && g.Permissions.prototype;
+    if (Pm)
+      method(Pm, 'query', (real) => ({ query(descriptor) {
+        const answer = real.call(this, descriptor);
+        if (!descriptor || typeof descriptor !== 'object' || descriptor.name !== 'geolocation') return answer;
+        return answer.then((status) => {
+          try {
+            Object.defineProperty(status, 'state', { value: 'denied', configurable: true });
+          } catch {
+            /* ignore */
+          }
+          return status;
+        });
+      } }).query);
+  }
 
   /* ---- language --------------------------------------------------------------------- */
   const base = LANG ? LANG.split('-')[0] : null;

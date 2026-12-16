@@ -340,7 +340,7 @@ test('popup renders the active proxy and its checks', async () => {
   await popup.close();
 });
 
-test('time zone and language: manual choice and “match the proxy” reach web pages', async () => {
+test('time zone, language and location block: manual choice and “match the proxy” reach web pages', async () => {
   const web = await context.newPage();
   const seen = async () => {
     await web.goto('https://api.ludaxproxy.com/whoami?page=' + Math.random());
@@ -359,14 +359,28 @@ test('time zone and language: manual choice and “match the proxy” reach web 
   await setLocal({ profiles: [server('A', proxyA.port), server('B', proxyB.port)], secrets: { A: { username: 'alice', password: 'wonder' } } });
   await msg({ type: 'setMode', mode: 'B' });
   await msg({ type: 'check' });
-  await expect.poll(async () => (await session()).spoof).toEqual({ tz: 'Australia/Sydney', lang: 'en-AU' });
+  await expect.poll(async () => (await session()).spoof).toEqual({ tz: 'Australia/Sydney', lang: 'en-AU', geo: true });
   const au = await seen();
   expect(au.tz).toBe('Australia/Sydney');
   expect(au.lang).toBe('en-AU');
+  // Location requests get the "blocked" answer at once, and the permission matches it.
+  expect(
+    await web.evaluate(async () => {
+      const error = await new Promise<{ code: number; isError: boolean }>((resolve) =>
+        navigator.geolocation.getCurrentPosition(
+          () => resolve({ code: 0, isError: false }),
+          (e) => resolve({ code: e.code, isError: e instanceof GeolocationPositionError }),
+        ),
+      );
+      const watch = await new Promise<number>((resolve) => navigator.geolocation.watchPosition(() => resolve(-1), (e) => resolve(e.code)));
+      const state = (await navigator.permissions.query({ name: 'geolocation' })).state;
+      return { ...error, watch, state, native: String(navigator.geolocation.getCurrentPosition).includes('[native code]') };
+    }),
+  ).toEqual({ code: 1, isError: true, watch: 1, state: 'denied', native: true });
 
   // Proxy off: auto gives the real values back.
   await msg({ type: 'setMode', mode: 'direct' });
-  await expect.poll(async () => (await session()).spoof).toEqual({ tz: null, lang: null });
+  await expect.poll(async () => (await session()).spoof).toEqual({ tz: null, lang: null, geo: false });
   const real = await seen();
   expect(real.tz).not.toBe('Australia/Sydney');
   await settings({ tzMode: 'off', langMode: 'off' });

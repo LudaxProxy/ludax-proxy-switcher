@@ -1,8 +1,9 @@
 /**
  * Shows websites the time zone and language of the proxy's country (or the user's fixed
- * choice). Two parts, both only while the feature applies:
+ * choice), and while a proxy is on answers their location requests with "denied" (the
+ * real position would give the user away). Two parts, both only while a feature applies:
  *  - public/page-spoof.js, registered as a page script (MAIN world, document_start, all
- *    frames), after two one-line files that carry the chosen zone and language;
+ *    frames), after one-line files that carry the chosen zone, language and location block;
  *  - a header rule that sends the matching Accept-Language.
  * Nothing is read from pages and nothing is sent anywhere.
  */
@@ -20,7 +21,7 @@ function allResourceTypes(): chrome.declarativeNetRequest.ResourceType[] {
   return ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'] as chrome.declarativeNetRequest.ResourceType[];
 }
 
-export type Spoof = { tz: string | null; lang: string | null };
+export type Spoof = { tz: string | null; lang: string | null; geo: boolean };
 
 /** The main zone of countries that span several (the IANA table lists them in no useful order). */
 const MAIN_ZONE: Record<string, string> = {
@@ -72,10 +73,11 @@ export const allLocales = (): string[] => index.locales;
 
 /**
  * What websites should see. Auto follows the country of the proxy in use (only while a proxy
- * is on); a manual choice applies always; off leaves the real values.
+ * is on); a manual choice applies always; off leaves the real values. The location block
+ * applies only while a proxy is on.
  */
 export function desiredSpoof(
-  settings: Pick<Settings, 'tzMode' | 'tzManual' | 'langMode' | 'langManual'>,
+  settings: Pick<Settings, 'tzMode' | 'tzManual' | 'langMode' | 'langManual' | 'geoBlock'>,
   proxyOn: boolean,
   country: string | null,
   state?: string,
@@ -84,7 +86,7 @@ export function desiredSpoof(
     settings.tzMode === 'manual' ? (ZONES.has(settings.tzManual) ? settings.tzManual : null) : settings.tzMode === 'auto' && proxyOn ? zoneForCountry(country, state) : null;
   const lang =
     settings.langMode === 'manual' ? (LOCALES.has(settings.langManual) ? settings.langManual : null) : settings.langMode === 'auto' && proxyOn ? localeForCountry(country) : null;
-  return { tz, lang };
+  return { tz, lang, geo: settings.geoBlock && proxyOn };
 }
 
 export function acceptLanguage(lang: string): string {
@@ -99,6 +101,7 @@ export async function applySpoof(want: Spoof): Promise<Spoof> {
   const js: string[] = [];
   if (want.tz) js.push(`spoof/z/${zoneFile(want.tz)}.js`);
   if (want.lang) js.push(`spoof/l/${want.lang}.js`);
+  if (want.geo) js.push('spoof/geo.js');
   try {
     const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [SCRIPT_ID] });
     const same = existing[0] && JSON.stringify(existing[0].js) === JSON.stringify([...js, 'page-spoof.js']);
@@ -137,6 +140,6 @@ export async function applySpoof(want: Spoof): Promise<Spoof> {
     });
     return want;
   } catch {
-    return { tz: null, lang: null };
+    return { tz: null, lang: null, geo: false };
   }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Location requests blocked while a proxy is on** (Settings, on by default). A website that asks for your location (navigator.geolocation) gets the same answer as when you click Block, and the permission reads "denied", so your real position can't give the proxy away. No prompt is shown, and everything is back to normal on Direct. Needs no new permission.
+
 ## 0.1.7 (beta)
 
 - **Fixed: the popup showed a WebRTC leak** although the automatic protection was on. It read Chrome's WebRTC setting only when it opened, so after a switch to a proxy it still showed "Leak … Protect". The popup and the identity report now follow the setting live, and the protection is turned on before the proxy itself.

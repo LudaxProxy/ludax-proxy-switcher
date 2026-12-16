@@ -108,6 +108,8 @@ export const Settings = z.object({
   langManual: z.string().max(20),
   /** Turn on Chrome's WebRTC protection while a proxy is on, and off again on Direct/System. */
   webrtcAuto: z.boolean(),
+  /** Answer websites' location requests (navigator.geolocation) with "denied" while a proxy is on. */
+  geoBlock: z.boolean(),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -122,6 +124,7 @@ export const DEFAULT_SETTINGS: Settings = {
   langMode: 'auto',
   langManual: '',
   webrtcAuto: true,
+  geoBlock: true,
 };
 
 export const PALETTE = ['#8b5cf6', '#60a5fa', '#22d3ee', '#7ee89a', '#eab308', '#f472b6', '#fb923c', '#a3a3a3'];

@@ -299,6 +299,8 @@ export const en = {
   setNotifications: 'Notify me when the proxy stops working',
   setHideOffers: 'Hide LudaxProxy offers',
   setWebrtcAuto: 'Protect against WebRTC leaks while a proxy is on',
+  setGeoBlock: 'Block location requests while a proxy is on',
+  setGeoBlockHint: "Websites that ask for your location (maps, delivery, some sign-ups) get the same answer as when you click Block, so your real position can't give the proxy away. No prompt is shown. Back to normal on Direct.",
   setWebrtcAutoHint: 'Chrome then sends WebRTC (video calls, some games) only through the proxy, and goes back to normal on Direct. Calls can be slower through a proxy: turn this off if one has trouble.',
   setSync: 'Sync profiles between my Chrome browsers (never passwords)',
   setShortcuts: 'Keyboard shortcuts',

@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import { acceptLanguage, desiredSpoof, localeForCountry, zoneForCountry } from '../../src/lib/spoof';
 import { filterOptions } from '../../src/ui/combo';
 
-const settings = { tzMode: 'auto', tzManual: '', langMode: 'auto', langManual: '' } as const;
+const settings = { tzMode: 'auto', tzManual: '', langMode: 'auto', langManual: '', geoBlock: true } as const;
 
 describe('time zone / language choice', () => {
   it('picks the main zone, and the state’s zone in the US', () => {
@@ -21,11 +21,16 @@ describe('time zone / language choice', () => {
     expect(localeForCountry('US')).toBe('en-US');
   });
   it('auto follows the proxy only while one is on; manual always; off never', () => {
-    expect(desiredSpoof(settings, true, 'DE')).toEqual({ tz: 'Europe/Berlin', lang: 'de-DE' });
-    expect(desiredSpoof(settings, false, 'DE')).toEqual({ tz: null, lang: null });
-    expect(desiredSpoof({ ...settings, tzMode: 'manual', tzManual: 'Asia/Tokyo' }, false, null)).toEqual({ tz: 'Asia/Tokyo', lang: null });
+    expect(desiredSpoof(settings, true, 'DE')).toEqual({ tz: 'Europe/Berlin', lang: 'de-DE', geo: true });
+    expect(desiredSpoof(settings, false, 'DE')).toEqual({ tz: null, lang: null, geo: false });
+    expect(desiredSpoof({ ...settings, tzMode: 'manual', tzManual: 'Asia/Tokyo' }, false, null)).toEqual({ tz: 'Asia/Tokyo', lang: null, geo: false });
     expect(desiredSpoof({ ...settings, tzMode: 'manual', tzManual: 'Not/AZone' }, true, 'DE').tz).toBeNull();
-    expect(desiredSpoof({ ...settings, langMode: 'off' }, true, 'DE')).toEqual({ tz: 'Europe/Berlin', lang: null });
+    expect(desiredSpoof({ ...settings, langMode: 'off' }, true, 'DE')).toEqual({ tz: 'Europe/Berlin', lang: null, geo: true });
+  });
+  it('blocks location requests only while a proxy is on, and only when chosen', () => {
+    expect(desiredSpoof({ ...settings, tzMode: 'off', langMode: 'off' }, true, null)).toEqual({ tz: null, lang: null, geo: true });
+    expect(desiredSpoof({ ...settings, geoBlock: false }, true, 'DE').geo).toBe(false);
+    expect(desiredSpoof(settings, false, null).geo).toBe(false);
   });
   it('builds the Accept-Language header', () => {
     expect(acceptLanguage('de-DE')).toBe('de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7');

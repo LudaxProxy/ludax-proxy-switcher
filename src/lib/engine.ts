@@ -470,7 +470,7 @@ export async function syncSpoof(): Promise<void> {
   const want = desiredSpoof(local.settings, proxyOn, country, state_);
   // Always applied: registered page scripts outlive the session record (Chrome restarts).
   const applied = await applySpoof(want);
-  if (applied.tz === session.spoof.tz && applied.lang === session.spoof.lang) return;
+  if (applied.tz === session.spoof.tz && applied.lang === session.spoof.lang && applied.geo === session.spoof.geo) return;
   await writeSession({ spoof: applied });
 }
 

@@ -2,6 +2,7 @@
  * Build-time assets (generated into public/, not committed):
  *  - public/flags/CC.svg: country flags (country-flag-icons, MIT) for every country the
  *    pools or the time zone table know;
+ *  - public/spoof/geo.js: the one-line file that turns on the location block (spoof.js).
  *  - public/spoof/z/<zone>.js and public/spoof/l/<locale>.js: one-line files that hand the
  *    chosen time zone / language to the page script (spoof.js). Chrome's registered content
  *    scripts take files only, run in order before any page script, so the choice is made by
@@ -47,5 +48,6 @@ for (const cc of countries) {
   }
 }
 for (const loc of locales) writeFileSync(`public/spoof/l/${loc}.js`, set('__lpsLang', loc));
+writeFileSync('public/spoof/geo.js', set('__lpsGeo', true));
 writeFileSync('src/data/spoof-index.json', JSON.stringify({ zones: zones.sort(), locales: [...locales].sort() }));
 console.log(`flags ${flags}, zones ${zones.length}, locales ${locales.size}`);

@@ -38,6 +38,13 @@ export function SettingsPage({ local, session }: { local: LocalState; session: S
           </span>
         </label>
         <label className="check">
+          <input type="checkbox" checked={s.geoBlock} onChange={(e) => set({ geoBlock: e.target.checked })} />
+          <span>
+            {t('setGeoBlock')}
+            <span className="hint">{t('setGeoBlockHint')}</span>
+          </span>
+        </label>
+        <label className="check">
           <input type="checkbox" checked={s.notifications} onChange={(e) => set({ notifications: e.target.checked })} />
           <span>{t('setNotifications')}</span>
         </label>
