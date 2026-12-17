@@ -63,14 +63,33 @@
 
   /* ---- location ---------------------------------------------------------------------- */
   // The real position would give the user away behind the proxy: every request gets the
-  // answer Chrome gives when the user blocks location for the site, and the permission reads
-  // "denied" to match. No prompt is shown.
+  // answer the browser gives when the user blocks location for the site, and the permission
+  // reads "denied" to match. No prompt is shown. The message is the browser's own (measured in
+  // Chrome and Firefox; mozInnerScreenX exists only in Firefox).
   if (GEO && g.Geolocation) {
     const E = g.GeolocationPositionError;
+    const MESSAGE = typeof g.mozInnerScreenX === 'number' ? 'User denied geolocation prompt' : 'User denied Geolocation';
+    // A real error has no own properties: code and message are getters on its prototype. The
+    // errors made here answer through those same getters (real errors still get real values).
+    const fakes = new WeakSet();
+    const answers = { code: 1, message: MESSAGE };
+    let viaGetters = !!E;
+    for (const key of ['code', 'message']) {
+      const d = E && Object.getOwnPropertyDescriptor(E.prototype, key);
+      if (!d || !d.get) {
+        viaGetters = false;
+        continue;
+      }
+      const realGet = d.get;
+      getter(E.prototype, key, Object.getOwnPropertyDescriptor({ get [key]() { return fakes.has(this) ? answers[key] : realGet.call(this); } }, key).get);
+    }
     const denied = () => {
       const err = Object.create(E ? E.prototype : Object.prototype);
-      Object.defineProperty(err, 'code', { value: 1, configurable: true });
-      Object.defineProperty(err, 'message', { value: 'User denied Geolocation', configurable: true });
+      if (viaGetters) fakes.add(err);
+      else {
+        Object.defineProperty(err, 'code', { value: 1, configurable: true });
+        Object.defineProperty(err, 'message', { value: MESSAGE, configurable: true });
+      }
       return err;
     };
     const fail = (error) => {

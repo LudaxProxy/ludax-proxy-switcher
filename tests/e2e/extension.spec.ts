@@ -366,17 +366,17 @@ test('time zone, language and location block: manual choice and â€œmatch my IPâ€
   // Location requests get the "blocked" answer at once, and the permission matches it.
   expect(
     await web.evaluate(async () => {
-      const error = await new Promise<{ code: number; isError: boolean }>((resolve) =>
+      const error = await new Promise<{ code: number; isError: boolean; message?: string; own?: number; json?: string; getterNative?: boolean }>((resolve) =>
         navigator.geolocation.getCurrentPosition(
           () => resolve({ code: 0, isError: false }),
-          (e) => resolve({ code: e.code, isError: e instanceof GeolocationPositionError }),
+          (e) => resolve({ code: e.code, isError: e instanceof GeolocationPositionError, message: e.message, own: Object.getOwnPropertyNames(e).length, json: JSON.stringify(e), getterNative: String(Object.getOwnPropertyDescriptor(GeolocationPositionError.prototype, 'code')!.get).includes('[native code]') }),
         ),
       );
       const watch = await new Promise<number>((resolve) => navigator.geolocation.watchPosition(() => resolve(-1), (e) => resolve(e.code)));
       const state = (await navigator.permissions.query({ name: 'geolocation' })).state;
       return { ...error, watch, state, native: String(navigator.geolocation.getCurrentPosition).includes('[native code]') };
     }),
-  ).toEqual({ code: 1, isError: true, watch: 1, state: 'denied', native: true });
+  ).toEqual({ code: 1, isError: true, message: 'User denied Geolocation', own: 0, json: '{}', getterNative: true, watch: 1, state: 'denied', native: true });
 
   // Direct: the check reports Switzerland, and this computer's clock is not Swiss, as behind an
   // OS-level VPN: auto follows the IP there too (time zone, language, header, location block).

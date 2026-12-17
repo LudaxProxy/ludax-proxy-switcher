@@ -472,9 +472,20 @@ export { serverKey };
 
 /* ---------------------------------------------------------------- time zone / language */
 
-/** Brings the time zone / language websites see in line with the settings and the proxy in use. */
-export async function syncSpoof(): Promise<void> {
-  const { local } = await state();
+let spoofing: Promise<void> = Promise.resolve();
+
+/**
+ * Brings the time zone / language websites see in line with the settings and the proxy in use.
+ * One run at a time, each from fresh state: a run started earlier (say on the mode change,
+ * before the new IP was checked) can no longer finish last and undo the newer result.
+ */
+export function syncSpoof(): Promise<void> {
+  spoofing = spoofing.then(doSyncSpoof, doSyncSpoof);
+  return spoofing;
+}
+
+async function doSyncSpoof(): Promise<void> {
+  const { local } = await loadCache();
   const session = await readSession();
   const mode = local.mode;
   const proxyOn = mode !== 'direct' && mode !== 'system';
