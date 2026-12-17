@@ -25,7 +25,8 @@ import type { Profile } from '../../lib/model';
 function kindLabel(p: Profile): string {
   if (p.kind === 'server') return `${p.scheme.toUpperCase()} · ${p.host}:${p.port}`;
   if (p.kind === 'pac') return t('kindPac');
-  return `${t('kindSwitch')} · ${t('ruleCount', p.rules.length)}`;
+  const n = p.rules.length;
+  return `${t('kindSwitch')} · ${n === 1 ? t('ruleCountOne') : t('ruleCount', n)}`;
 }
 
 export function Popup() {

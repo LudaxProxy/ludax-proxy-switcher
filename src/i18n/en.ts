@@ -74,6 +74,7 @@ export const en = {
   webrtcSafe: 'No leak found. Websites can only see the address of your connection.',
   webrtcLeak: 'Leak: WebRTC reveals $1, while websites see $2.',
   ruleCount: '$1 rules',
+  ruleCountOne: '1 rule',
   webrtcNotice: 'WebRTC shows an address of the other IP family. It is often the same line; check it.',
   webrtcOff: 'WebRTC is off in this browser, so it cannot leak.',
   webrtcUnknown: 'Could not compare: the connection check did not finish.',
